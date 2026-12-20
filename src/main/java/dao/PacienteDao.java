@@ -78,7 +78,10 @@ public class PacienteDao {
             ps.setString(10, paciente.getDireccion());
             ps.setString(11, paciente.getConsulta());
             ps.setInt(12, paciente.getusuarioId());
-            ps.executeUpdate();
+            int filas = ps.executeUpdate();
+            if (filas <= 0) {
+                throw new SQLException("No se insertó el paciente.");
+            }
         }
     }
 

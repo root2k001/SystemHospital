@@ -1,11 +1,9 @@
 package controladores;
 
-import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import configuraciones.AppLog;
-import dao.ConsultaDao;
-import dao.PacienteDao;
+import configuraciones.JsonViews;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -14,17 +12,18 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import models.Paciente;
 import models.Usuario;
+import service.BusinessException;
+import service.PacienteService;
 
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 @WebServlet("/GestionPacientesServlet")
 public class GestionPacientesServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
+
+    private final PacienteService pacienteService = new PacienteService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -33,12 +32,11 @@ public class GestionPacientesServlet extends HttpServlet {
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
         PrintWriter out = response.getWriter();
-        Gson gson = new Gson();
 
         Usuario sesionUsuario = usuarioDeSesion(request);
         if (sesionUsuario == null) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            out.print(gson.toJson(Collections.singletonMap("error", "Usuario no autenticado.")));
+            out.print(JsonViews.toJson(Collections.singletonMap("error", "Usuario no autenticado.")));
             return;
         }
 
@@ -50,27 +48,14 @@ public class GestionPacientesServlet extends HttpServlet {
 
         try {
             switch (accion) {
-                case "stats": {
-                    List<Map<String, Object>> pacs = PacienteDao.obtenerTodosLosPacientes(idUsuario);
-                    List<Map<String, Object>> citas = ConsultaDao.listarPorUsuario(idUsuario);
-                    Map<String, Object> stats = new LinkedHashMap<>();
-                    stats.put("totalPacientes", pacs.size());
-                    stats.put("totalCitas", citas.size());
-                    out.print(gson.toJson(stats));
-                    break;
-                }
-                default:
-                case "pacientes": {
-                    List<Map<String, Object>> listaPacientes = PacienteDao.obtenerTodosLosPacientes(idUsuario);
-                    out.print(gson.toJson(listaPacientes));
-                    break;
-                }
+                case "stats" -> out.print(JsonViews.toJson(pacienteService.stats(idUsuario)));
+                default -> out.print(JsonViews.toJson(pacienteService.listar(idUsuario)));
             }
             out.flush();
         } catch (Exception e) {
             AppLog.error(GestionPacientesServlet.class, "Error interno al consultar pacientes.", e);
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            out.print(gson.toJson(Collections.singletonMap("error", "Error interno al procesar la solicitud.")));
+            out.print(JsonViews.toJson(Collections.singletonMap("error", "Error interno al procesar la solicitud.")));
         }
     }
 
@@ -95,21 +80,16 @@ public class GestionPacientesServlet extends HttpServlet {
             JsonObject jsonObject = JsonParser.parseReader(request.getReader()).getAsJsonObject();
             String accion = jsonObject.get("accion").getAsString();
             switch (accion) {
-                case "registrar":
-                    regPaciente(jsonObject, sesionUsuario, response);
-                    break;
-                case "eliminar":
-                    eliminarPac(jsonObject, sesionUsuario, response);
-                    break;
-                case "editar":
-                    editarPac(jsonObject, sesionUsuario, response);
-                    break;
-                default:
+                case "registrar" -> registrar(jsonObject, sesionUsuario, response);
+                case "eliminar" -> eliminar(jsonObject, sesionUsuario, response);
+                case "editar" -> editar(jsonObject, sesionUsuario, response);
+                default -> {
                     JsonObject err = new JsonObject();
                     err.addProperty("estado", false);
                     err.addProperty("mensaje", "Acción no reconocida");
+                    response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                     response.getWriter().write(err.toString());
-                    break;
+                }
             }
         } catch (Exception e) {
             AppLog.error(GestionPacientesServlet.class, "Error interno al procesar pacientes.", e);
@@ -121,28 +101,25 @@ public class GestionPacientesServlet extends HttpServlet {
         }
     }
 
-    private void editarPac(JsonObject jsonObject, Usuario sesionUsuario, HttpServletResponse response)
+    private void editar(JsonObject jsonObject, Usuario sesionUsuario, HttpServletResponse response)
             throws IOException {
         JsonObject json = new JsonObject();
-        PacienteDao editPac = new PacienteDao();
-
         try {
             Paciente paciente = new Paciente();
-            paciente.setDni(jsonObject.get("DNI").getAsString());
-            paciente.setParentesco(jsonObject.get("parentesco").getAsString());
-            paciente.setCorreo(jsonObject.get("correo").getAsString());
-            paciente.setFecha(jsonObject.get("fechaNac").getAsString());
-            paciente.setTelefono(jsonObject.get("telefono").getAsString());
-            paciente.setDireccion(jsonObject.get("direccion").getAsString());
+            paciente.setDni(required(jsonObject, "DNI"));
+            paciente.setParentesco(required(jsonObject, "parentesco"));
+            paciente.setCorreo(optional(jsonObject, "correo"));
+            paciente.setFecha(optional(jsonObject, "fechaNac"));
+            paciente.setTelefono(optional(jsonObject, "telefono"));
+            paciente.setDireccion(optional(jsonObject, "direccion"));
 
-            boolean actualizado = editPac.editarPaciente(paciente, sesionUsuario.getId());
-            if (actualizado) {
-                json.addProperty("estado", true);
-                json.addProperty("mensaje", "Paciente actualizado exitosamente.");
-            } else {
-                json.addProperty("estado", false);
-                json.addProperty("mensaje", "No se encontró el paciente o no se actualizó.");
-            }
+            pacienteService.editar(paciente, sesionUsuario.getId());
+            json.addProperty("estado", true);
+            json.addProperty("mensaje", "Paciente actualizado exitosamente.");
+        } catch (BusinessException e) {
+            json.addProperty("estado", false);
+            json.addProperty("mensaje", e.getMessage());
+            response.setStatus(e.getHttpStatus());
         } catch (Exception e) {
             AppLog.error(GestionPacientesServlet.class, "Error al editar paciente.", e);
             json.addProperty("estado", false);
@@ -152,18 +129,17 @@ public class GestionPacientesServlet extends HttpServlet {
         response.getWriter().write(json.toString());
     }
 
-    private void eliminarPac(JsonObject jsonObject, Usuario sesionUsuario, HttpServletResponse response)
+    private void eliminar(JsonObject jsonObject, Usuario sesionUsuario, HttpServletResponse response)
             throws IOException {
         JsonObject json = new JsonObject();
-        PacienteDao pacienteDao = new PacienteDao();
-
         try {
-            String dniPaciente = jsonObject.get("DNI").getAsString();
-            boolean pacEliminado = pacienteDao.eliminarPaciente(dniPaciente, sesionUsuario.getId());
-            json.addProperty("estado", pacEliminado);
-            json.addProperty("mensaje", pacEliminado
-                    ? "Paciente eliminado correctamente."
-                    : "No se encontró el paciente.");
+            pacienteService.eliminar(required(jsonObject, "DNI"), sesionUsuario.getId());
+            json.addProperty("estado", true);
+            json.addProperty("mensaje", "Paciente eliminado correctamente.");
+        } catch (BusinessException e) {
+            json.addProperty("estado", false);
+            json.addProperty("mensaje", e.getMessage());
+            response.setStatus(e.getHttpStatus());
         } catch (Exception e) {
             AppLog.error(GestionPacientesServlet.class, "Error al eliminar paciente.", e);
             json.addProperty("estado", false);
@@ -173,36 +149,32 @@ public class GestionPacientesServlet extends HttpServlet {
         response.getWriter().write(json.toString());
     }
 
-    private void regPaciente(JsonObject datosJson, Usuario sesionUsuario, HttpServletResponse response)
+    private void registrar(JsonObject datosJson, Usuario sesionUsuario, HttpServletResponse response)
             throws IOException {
 
-        PacienteDao pacienteReg = new PacienteDao();
         JsonObject jsonResponse = new JsonObject();
-        int idUsuario = sesionUsuario.getId();
-
         try {
-            String parentesco = datosJson.get("parentesco").getAsString();
-            String dni = datosJson.get("dni").getAsString();
-            String sexo = datosJson.get("sexo").getAsString();
-            String apellidoPat = datosJson.get("apellidoPat").getAsString();
-            String apellidoMat = datosJson.get("apellidoMat").getAsString();
-            String nombre = datosJson.get("nombre").getAsString();
-            String fecha = datosJson.get("fecha").getAsString();
-            String correo = datosJson.get("correo").getAsString();
-            String telefono = datosJson.get("telefono").getAsString();
-            String direccion = datosJson.get("direccion").getAsString();
-            String consulta = datosJson.get("consulta").getAsString();
-
-            if (pacienteReg.existePaciente(dni, idUsuario)) {
-                jsonResponse.addProperty("estado", false);
-                jsonResponse.addProperty("mensaje", "Ya existe un paciente con esos datos.");
-            } else {
-                Paciente paciente = new Paciente(0, parentesco, dni, sexo, apellidoPat, apellidoMat,
-                        nombre, fecha, correo, telefono, direccion, consulta, idUsuario);
-                pacienteReg.agregarPaciente(paciente);
-                jsonResponse.addProperty("estado", true);
-                jsonResponse.addProperty("mensaje", "Paciente registrado con éxito.");
-            }
+            Paciente paciente = new Paciente(
+                    0,
+                    required(datosJson, "parentesco"),
+                    required(datosJson, "dni"),
+                    required(datosJson, "sexo"),
+                    required(datosJson, "apellidoPat"),
+                    required(datosJson, "apellidoMat"),
+                    required(datosJson, "nombre"),
+                    required(datosJson, "fecha"),
+                    required(datosJson, "correo"),
+                    required(datosJson, "telefono"),
+                    required(datosJson, "direccion"),
+                    required(datosJson, "consulta"),
+                    sesionUsuario.getId());
+            pacienteService.registrar(paciente);
+            jsonResponse.addProperty("estado", true);
+            jsonResponse.addProperty("mensaje", "Paciente registrado con éxito.");
+        } catch (BusinessException e) {
+            jsonResponse.addProperty("estado", false);
+            jsonResponse.addProperty("mensaje", e.getMessage());
+            response.setStatus(e.getHttpStatus());
         } catch (Exception e) {
             AppLog.error(GestionPacientesServlet.class, "Error al registrar paciente.", e);
             jsonResponse.addProperty("estado", false);
@@ -211,6 +183,24 @@ public class GestionPacientesServlet extends HttpServlet {
         }
 
         response.getWriter().write(jsonResponse.toString());
+    }
+
+    private String required(JsonObject json, String key) throws BusinessException {
+        if (!json.has(key) || json.get(key).isJsonNull()) {
+            throw new BusinessException(400, "Faltan datos obligatorios del paciente.");
+        }
+        String value = json.get(key).getAsString();
+        if (value == null || value.isBlank()) {
+            throw new BusinessException(400, "Faltan datos obligatorios del paciente.");
+        }
+        return value.trim();
+    }
+
+    private String optional(JsonObject json, String key) {
+        if (!json.has(key) || json.get(key).isJsonNull()) {
+            return "";
+        }
+        return json.get(key).getAsString();
     }
 
     private Usuario usuarioDeSesion(HttpServletRequest request) {

@@ -1,12 +1,15 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ page import="models.Usuario" %>
+<%@ page import="configuraciones.HtmlEscape" %>
 <%
     Usuario _sidebarUser = (Usuario) session.getAttribute("usuarioLogeado");
     if (_sidebarUser == null) { response.sendRedirect("Login.jsp"); return; }
     String _sNombre   = _sidebarUser.getNombre()   != null ? _sidebarUser.getNombre()   : "";
     String _sApellido = _sidebarUser.getApellido() != null ? _sidebarUser.getApellido() : "";
     String _sCorreo   = _sidebarUser.getCorreo()   != null ? _sidebarUser.getCorreo()   : "";
-    String _sFoto     = _sidebarUser.getFotoPerfil();
+    String _sFoto     = HtmlEscape.safeImageSrc(_sidebarUser.getFotoPerfil());
+    String _sPeso     = _sidebarUser.getPeso() != null ? _sidebarUser.getPeso() : "";
+    String _sAltura   = _sidebarUser.getAltura() != null ? _sidebarUser.getAltura() : "";
     String _sInitials = "";
     if (!_sNombre.isEmpty())   _sInitials += _sNombre.substring(0,1).toUpperCase();
     if (!_sApellido.isEmpty()) _sInitials += _sApellido.substring(0,1).toUpperCase();
@@ -27,7 +30,7 @@
 
     <nav class="sidebar-nav">
         <div class="nav-section-label">Principal</div>
-        <a href="GestionPacientes.jsp" class="nav-item <%="_activePage".equals("activePage") ? "" : "" %> <%= "dashboard".equals(_activePage) ? "active" : "" %>" data-tooltip="Panel Principal">
+        <a href="GestionPacientes.jsp" class="nav-item <%= "dashboard".equals(_activePage) ? "active" : "" %>" data-tooltip="Panel Principal">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
             <span>Panel Principal</span>
         </a>
@@ -51,14 +54,14 @@
     <div class="sidebar-footer">
         <div class="sidebar-user-card" id="sidebar-user-card" onclick="openPerfilPopup()" title="Editar perfil">
             <div class="suc-avatar" id="suc-avatar">
-                <% if (_sFoto != null && !_sFoto.isEmpty()) { %>
-                    <img src="<%= _sFoto %>" alt="foto" class="suc-avatar-img" />
+                <% if (!_sFoto.isEmpty()) { %>
+                    <img src="<%= HtmlEscape.attr(_sFoto) %>" alt="foto" class="suc-avatar-img" />
                 <% } else { %>
-                    <span class="suc-initials"><%= _sInitials %></span>
+                    <span class="suc-initials"><%= HtmlEscape.html(_sInitials) %></span>
                 <% } %>
             </div>
             <div class="suc-info">
-                <span class="suc-name"><%= _sNombre %> <%= _sApellido %></span>
+                <span class="suc-name"><%= HtmlEscape.html(_sNombre) %> <%= HtmlEscape.html(_sApellido) %></span>
                 <span class="suc-role">Titular</span>
             </div>
             <svg class="suc-arrow" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
@@ -79,31 +82,31 @@
         <!-- Avatar con cámara -->
         <div class="perfil-avatar-wrap" onclick="document.getElementById('fotoInput').click()">
             <div class="perfil-avatar-circle" id="popup-avatar-circle">
-                <% if (_sFoto != null && !_sFoto.isEmpty()) { %>
-                    <img src="<%= _sFoto %>" alt="foto" id="popup-avatar-img" class="popup-avatar-img" />
+                <% if (!_sFoto.isEmpty()) { %>
+                    <img src="<%= HtmlEscape.attr(_sFoto) %>" alt="foto" id="popup-avatar-img" class="popup-avatar-img" />
                 <% } else { %>
-                    <span class="popup-initials" id="popup-initials"><%= _sInitials %></span>
+                    <span class="popup-initials" id="popup-initials"><%= HtmlEscape.html(_sInitials) %></span>
                 <% } %>
             </div>
             <div class="perfil-camera-icon">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
             </div>
-            <input type="file" id="fotoInput" accept="image/*" style="display:none" onchange="handleFotoChange(event)">
+            <input type="file" id="fotoInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none" onchange="handleFotoChange(event)">
         </div>
 
         <form id="formPerfilPopup" onsubmit="guardarPerfil(event)">
             <div class="perfil-field-group">
                 <div class="perfil-field">
                     <label>Correo</label>
-                    <input type="email" id="pop-correo" value="<%= _sCorreo %>" placeholder="correo@ejemplo.com" />
+                    <input type="email" id="pop-correo" value="<%= HtmlEscape.attr(_sCorreo) %>" placeholder="correo@ejemplo.com" />
                 </div>
                 <div class="perfil-field">
                     <label>Peso (kg)</label>
-                    <input type="text" id="pop-peso" value="<%= _sidebarUser.getPeso() != null ? _sidebarUser.getPeso() : "" %>" placeholder="Ej: 70" />
+                    <input type="text" id="pop-peso" value="<%= HtmlEscape.attr(_sPeso) %>" placeholder="Ej: 70" />
                 </div>
                 <div class="perfil-field">
                     <label>Altura (m)</label>
-                    <input type="text" id="pop-altura" value="<%= _sidebarUser.getAltura() != null ? _sidebarUser.getAltura() : "" %>" placeholder="Ej: 1.75" />
+                    <input type="text" id="pop-altura" value="<%= HtmlEscape.attr(_sAltura) %>" placeholder="Ej: 1.75" />
                 </div>
                 <div class="perfil-field">
                     <label>Tipo de Sangre</label>
@@ -112,7 +115,7 @@
                         <% String[] _ts = {"A+","A-","O+","O-","B+","B-","AB+","AB-"};
                            String _tsSel = _sidebarUser.getTipoDeSangre() != null ? _sidebarUser.getTipoDeSangre() : "";
                            for (String t : _ts) { %>
-                            <option value="<%= t %>" <%= t.equals(_tsSel) ? "selected" : "" %>><%= t %></option>
+                            <option value="<%= HtmlEscape.attr(t) %>" <%= t.equals(_tsSel) ? "selected" : "" %>><%= HtmlEscape.html(t) %></option>
                         <% } %>
                     </select>
                 </div>
@@ -125,6 +128,7 @@
     </div>
 </div>
 
+<script src="js/domSafe.js"></script>
 <script>
 /* === SIDEBAR TOGGLE === */
 document.addEventListener('DOMContentLoaded', function() {
@@ -180,16 +184,30 @@ function closePerfilPopup() {
 }
 
 var _pendingFotoBase64 = null;
+var FOTO_MAX_BYTES = 400000;
 
 function handleFotoChange(event) {
     var file = event.target.files[0];
     if (!file) return;
+    if (!/^image\/(jpeg|png|webp|gif)$/i.test(file.type)) {
+        alert('Selecciona una imagen JPEG, PNG, WEBP o GIF.');
+        event.target.value = '';
+        return;
+    }
+    if (file.size > FOTO_MAX_BYTES) {
+        alert('La foto supera el tamaño máximo permitido.');
+        event.target.value = '';
+        return;
+    }
     var reader = new FileReader();
     reader.onload = function(e) {
-        _pendingFotoBase64 = e.target.result;
-        /* Actualizar preview */
-        var circle = document.getElementById('popup-avatar-circle');
-        circle.innerHTML = '<img src="' + _pendingFotoBase64 + '" class="popup-avatar-img" />';
+        var result = e.target.result;
+        if (!isSafeImageDataUrl(result)) {
+            alert('La foto de perfil no es válida.');
+            return;
+        }
+        _pendingFotoBase64 = result;
+        replaceWithImage(document.getElementById('popup-avatar-circle'), _pendingFotoBase64, 'popup-avatar-img', 'foto');
     };
     reader.readAsDataURL(file);
 }
@@ -203,7 +221,6 @@ function guardarPerfil(event) {
 
     var promises = [];
 
-    /* 1. Guardar datos del perfil */
     promises.push(
         fetch('GestionUsuarioServlet', {
             method: 'POST',
@@ -212,7 +229,6 @@ function guardarPerfil(event) {
         }).then(function(r){ return r.json(); })
     );
 
-    /* 2. Guardar foto si hay nueva */
     if (_pendingFotoBase64) {
         promises.push(
             fetch('GestionUsuarioServlet', {
@@ -222,16 +238,20 @@ function guardarPerfil(event) {
             }).then(function(r){ return r.json(); })
             .then(function(d) {
                 if (d.status && d.foto) {
-                    /* Actualizar avatar en sidebar */
-                    var sucAvatar = document.getElementById('suc-avatar');
-                    if (sucAvatar) sucAvatar.innerHTML = '<img src="' + d.foto + '" alt="foto" class="suc-avatar-img"/>';
+                    replaceWithImage(document.getElementById('suc-avatar'), d.foto, 'suc-avatar-img', 'foto');
                 }
+                return d;
             })
         );
     }
 
     Promise.all(promises).then(function(results) {
         var first = results[0];
+        var fotoResult = results[1];
+        if (fotoResult && !fotoResult.status) {
+            alert(fotoResult.mensaje || 'No se pudo guardar la foto.');
+            return;
+        }
         closePerfilPopup();
         if (typeof mostrarToast === 'function') {
             mostrarToast(first.status ? 'success' : 'error', first.mensaje || 'Perfil actualizado.');
@@ -240,7 +260,7 @@ function guardarPerfil(event) {
         }
         if (first.status) setTimeout(function(){ location.reload(); }, 1200);
     }).catch(function(e) {
-        alert('Error al guardar. Int\u00E9ntalo de nuevo.');
+        alert('Error al guardar. Inténtalo de nuevo.');
     });
 }
 </script>

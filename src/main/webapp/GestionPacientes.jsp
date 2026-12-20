@@ -1,10 +1,11 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ page import="models.Usuario" %>
+<%@ page import="configuraciones.HtmlEscape" %>
 <%
     Usuario usuario = (Usuario) session.getAttribute("usuarioLogeado");
     if (usuario == null) { response.sendRedirect("Login.jsp"); return; }
-    String[] tiposSangre = {"A+","A-","O+","O-","B+","B-","AB+","AB-"};
     String tipoUsuario = usuario.getTipoDeSangre() != null ? usuario.getTipoDeSangre() : "";
+    String fotoPerfil = HtmlEscape.safeImageSrc(usuario.getFotoPerfil());
     request.setAttribute("currentPage", "dashboard");
 %>
 <!DOCTYPE html>
@@ -25,7 +26,7 @@
 <div class="main-layout" id="Contenedor">
 
     <% request.setAttribute("pageTitle", "Panel Clínico"); %>
-    <% request.setAttribute("pageSubtitle", "Resumen de gestión y actividad — <span id=\"fecha-actual\"></span>"); %>
+    <% request.setAttribute("pageSubtitle", "Resumen de gestión y actividad"); %>
     <%@ include file="items/topheader.jsp" %>
 
     <div class="page-body">
@@ -56,7 +57,7 @@
                 </div>
                 <div class="stat-info">
                     <span class="stat-label">Tipo de Sangre</span>
-                    <span class="stat-value stat-value-sm"><%= tipoUsuario.isEmpty() ? "—" : tipoUsuario %></span>
+                    <span class="stat-value stat-value-sm"><%= tipoUsuario.isEmpty() ? "—" : HtmlEscape.html(tipoUsuario) %></span>
                 </div>
             </div>
             <div class="stat-card stat-warning">
@@ -98,9 +99,8 @@
                     <div id="cabeceraInformativa" class="profile-header-section">
                         <div class="profile-avatar-wrap" onclick="openPerfilPopup()" title="Cambiar foto" style="cursor:pointer">
                             <div class="perfil_img" id="profile-card-avatar">
-                                <% String _foto = usuario.getFotoPerfil(); %>
-                                <% if (_foto != null && !_foto.isEmpty()) { %>
-                                    <img src="<%= _foto %>" alt="foto" style="width:60px;height:60px;border-radius:50%;object-fit:cover;" />
+                                <% if (!fotoPerfil.isEmpty()) { %>
+                                    <img src="<%= HtmlEscape.attr(fotoPerfil) %>" alt="foto" style="width:60px;height:60px;border-radius:50%;object-fit:cover;" />
                                 <% } else { %>
                                     <svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" fill="#0284C7" opacity="0.6"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" fill="#0284C7" opacity="0.4"/></svg>
                                 <% } %>
@@ -109,20 +109,20 @@
                         </div>
                         <div id="perfil-txt" class="profile-name-section">
                             <span id="sp_perfil">Mi Perfil Clínico</span>
-                            <span class="profile-email"><%= usuario.getCorreo() %></span>
+                            <span class="profile-email"><%= HtmlEscape.html(usuario.getCorreo()) %></span>
                             <!-- Editar Perfil unificado en sidebar user card -->
                         </div>
                     </div>
                     <div id="datosDinamicos" class="clinical-data">
                         <table id="miTablaDatos">
                             <tbody>
-                                <tr><td>Nombre</td><td id="nombreVal"><%= usuario.getNombre() %></td></tr>
-                                <tr><td>Apellido</td><td id="apellidoVal"><%= usuario.getApellido() %></td></tr>
-                                <tr><td>Correo</td><td id="correoVal"><%= usuario.getCorreo() %></td></tr>
-                                <tr><td>Género</td><td><%= usuario.getSexo() != null ? usuario.getSexo() : "—" %></td></tr>
-                                <tr><td>Peso</td><td><%= (usuario.getPeso()!=null&&!usuario.getPeso().isEmpty()) ? usuario.getPeso()+" kg":"—" %></td></tr>
-                                <tr><td>Altura</td><td><%= (usuario.getAltura()!=null&&!usuario.getAltura().isEmpty()) ? usuario.getAltura()+" m":"—" %></td></tr>
-                                <tr><td>Tipo Sangre</td><td><span class="blood-badge"><%= (!tipoUsuario.isEmpty()) ? tipoUsuario:"—" %></span></td></tr>
+                                <tr><td>Nombre</td><td id="nombreVal"><%= HtmlEscape.html(usuario.getNombre()) %></td></tr>
+                                <tr><td>Apellido</td><td id="apellidoVal"><%= HtmlEscape.html(usuario.getApellido()) %></td></tr>
+                                <tr><td>Correo</td><td id="correoVal"><%= HtmlEscape.html(usuario.getCorreo()) %></td></tr>
+                                <tr><td>Género</td><td><%= usuario.getSexo() != null ? HtmlEscape.html(usuario.getSexo()) : "—" %></td></tr>
+                                <tr><td>Peso</td><td><%= (usuario.getPeso()!=null&&!usuario.getPeso().isEmpty()) ? HtmlEscape.html(usuario.getPeso())+" kg":"—" %></td></tr>
+                                <tr><td>Altura</td><td><%= (usuario.getAltura()!=null&&!usuario.getAltura().isEmpty()) ? HtmlEscape.html(usuario.getAltura())+" m":"—" %></td></tr>
+                                <tr><td>Tipo Sangre</td><td><span class="blood-badge"><%= (!tipoUsuario.isEmpty()) ? HtmlEscape.html(tipoUsuario):"—" %></span></td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -288,8 +288,12 @@
 
 <script src="js/gestionPac.js" type="text/javascript" defer></script>
 <script>
-    document.getElementById('fecha-actual').textContent =
-        new Date().toLocaleDateString('es-PE',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+    var fechaActual = document.getElementById('fecha-actual');
+    if (fechaActual) {
+        fechaActual.textContent = new Date().toLocaleDateString('es-PE', {
+            weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Lima'
+        });
+    }
 
     // Tips carousel
     let currentTip = 0;
@@ -332,15 +336,16 @@
                 const pSur = (x.pacApellido && x.pacApellido !== "false") ? x.pacApellido : '';
                 const pRel = (x.parentesco && x.parentesco !== "false") ? x.parentesco : '—';
                 const status = (x.estado && x.estado !== "false") ? x.estado : '—';
+                const badgeClass = badgeMap[String(status).toLowerCase()] || '';
 
                 return '<div class="activity-item floatUp" style="animation-delay: ' + (0.1 * i) + 's">' +
                     '<div class="activity-dot"></div>' +
                     '<div class="activity-info">' +
-                        '<span class="activity-title">' + motive + '</span>' +
-                        '<span class="activity-meta">Dr. ' + doc + ' &middot; ' + esp + ' &middot; ' + date + '</span>' +
-                        '<span class="activity-patient">Paciente: ' + pName + ' ' + pSur + ' (' + pRel + ')</span>' +
+                        '<span class="activity-title">' + escapeHtml(motive) + '</span>' +
+                        '<span class="activity-meta">Dr. ' + escapeHtml(doc) + ' &middot; ' + escapeHtml(esp) + ' &middot; ' + escapeHtml(date) + '</span>' +
+                        '<span class="activity-patient">Paciente: ' + escapeHtml(pName) + ' ' + escapeHtml(pSur) + ' (' + escapeHtml(pRel) + ')</span>' +
                     '</div>' +
-                    '<span class="badge ' + (badgeMap[status.toLowerCase()]||'') + '">' + status + '</span>' +
+                    '<span class="badge ' + escapeHtml(badgeClass) + '">' + escapeHtml(status) + '</span>' +
                 '</div>';
             }).join('');
         }).catch(()=>{});

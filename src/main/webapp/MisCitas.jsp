@@ -163,6 +163,7 @@
 </style>
 
 
+<script src="js/domSafe.js"></script>
 <script>
 var _todasCitas = [];
 
@@ -201,35 +202,108 @@ function renderTabla(citas) {
     empty.style.display = 'none';
 
     var badgeMap = { 'reservada':'badge-reservada', 'completada':'badge-completada', 'cancelada':'badge-cancelada' };
-    var pagoMap  = { 'inmediato':'badge-inmediato', 'diferido':'badge-diferido' };
+    var pagoMap  = { 'pagado (simulado)':'badge-inmediato', 'pendiente':'badge-diferido', 'inmediato':'badge-inmediato', 'presencial':'badge-diferido' };
 
-    tbody.innerHTML = citas.map(function(c) {
-        var estadoBadge = badgeMap[(c.estado||'').toLowerCase()] || '';
-        var pagoBadge   = pagoMap[(c.metodoPago||'').toLowerCase()] || '';
-        var accionHTML = '<div style="display:flex; gap:4px; align-items:center;">';
-        if ((c.estado||'').toLowerCase() === 'reservada') {
-            accionHTML += '<button class="btn-cancelar" onclick="cancelarCita(\'' + c.codigo + '\')" style="background-color: #EF4444; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.75rem;">Cancelar</button>';
-        } else if ((c.estado||'').toLowerCase() === 'cancelada') {
-            accionHTML += '<span style="color:#94A3B8; font-size:0.75rem; margin-right:4px;">N/A</span>';
-        }
+    tbody.replaceChildren();
+    citas.forEach(function(c) {
+        var estado = (c.estado || '').toLowerCase();
+        var estadoPago = c.estadoPago || (c.metodoPago === 'inmediato' ? 'Pagado (simulado)' : 'Pendiente');
+        var tr = document.createElement('tr');
 
-        if ((c.estado||'').toLowerCase() !== 'cancelada') {
-            accionHTML += '<button onclick="descargarBoleta(\'' + c.codigo + '\')" class="btn-action-view" style="background: rgba(2, 132, 199, 0.1); color: #0284C7; border: 1px solid rgba(2, 132, 199, 0.2); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 0.75rem; display:flex; align-items:center; gap:6px; font-weight:500; transition:all 0.2s;" title="Descargar Boleta de Cita">' +
-                '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Boleta</button>';
-        }
-        accionHTML += '</div>';
-        return '<tr>' +
-            '<td><span class="codigo-tag">' + (c.codigo||'—') + '</span></td>' +
-            '<td>' + (c.fecha||'—') + '<br><small style="color:#64748B">' + (c.hora||'') + '</small></td>' +
-            '<td>Dr. ' + (c.doctorNombre||'—') + '</td>' +
-            '<td>' + (c.especialidad||'—') + '</td>' +
-            '<td>' + (c.pacNombre||'') + ' ' + (c.pacApellido||'') + '<br><small style="color:#64748B">' + (c.parentesco||'') + '</small></td>' +
-            '<td>' + (c.motivo||'—') + '</td>' +
-            '<td><span class="badge ' + estadoBadge + '">' + (c.estado||'—') + '</span></td>' +
-            '<td><span class="badge ' + pagoBadge + '">' + (c.metodoPago||'—') + '</span></td>' +
-            '<td>' + accionHTML + '</td>' +
-            '</tr>';
-    }).join('');
+        tr.appendChild(celdaCodigo(c.codigo || '—'));
+        tr.appendChild(celdaFecha(c.fecha || '—', c.hora || ''));
+        tr.appendChild(celdaTexto('Dr. ' + (c.doctorNombre || '—')));
+        tr.appendChild(celdaTexto(c.especialidad || '—'));
+        tr.appendChild(celdaPaciente(c));
+        tr.appendChild(celdaTexto(c.motivo || '—'));
+        tr.appendChild(celdaBadge(c.estado || '—', badgeMap[estado] || ''));
+        tr.appendChild(celdaBadge(estadoPago, pagoMap[String(estadoPago).toLowerCase()] || ''));
+        tr.appendChild(celdaAcciones(c, estado));
+        tbody.appendChild(tr);
+    });
+}
+
+function celdaTexto(text) {
+    var td = document.createElement('td');
+    td.textContent = text;
+    return td;
+}
+
+function celdaCodigo(codigo) {
+    var td = document.createElement('td');
+    var span = document.createElement('span');
+    span.className = 'codigo-tag';
+    span.textContent = codigo;
+    td.appendChild(span);
+    return td;
+}
+
+function celdaFecha(fecha, hora) {
+    var td = document.createElement('td');
+    td.appendChild(document.createTextNode(fecha));
+    td.appendChild(document.createElement('br'));
+    var small = document.createElement('small');
+    small.style.color = '#64748B';
+    small.textContent = hora;
+    td.appendChild(small);
+    return td;
+}
+
+function celdaPaciente(c) {
+    var td = document.createElement('td');
+    td.appendChild(document.createTextNode(((c.pacNombre || '') + ' ' + (c.pacApellido || '')).trim()));
+    td.appendChild(document.createElement('br'));
+    var small = document.createElement('small');
+    small.style.color = '#64748B';
+    small.textContent = c.parentesco || '';
+    td.appendChild(small);
+    return td;
+}
+
+function celdaBadge(text, badgeClass) {
+    var td = document.createElement('td');
+    var span = document.createElement('span');
+    span.className = 'badge ' + badgeClass;
+    span.textContent = text;
+    td.appendChild(span);
+    return td;
+}
+
+function celdaAcciones(c, estado) {
+    var td = document.createElement('td');
+    var wrap = document.createElement('div');
+    wrap.style.display = 'flex';
+    wrap.style.gap = '4px';
+    wrap.style.alignItems = 'center';
+
+    if (estado === 'reservada') {
+        var cancelBtn = document.createElement('button');
+        cancelBtn.className = 'btn-cancelar';
+        cancelBtn.type = 'button';
+        cancelBtn.textContent = 'Cancelar';
+        cancelBtn.style.cssText = 'background-color:#EF4444;color:white;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;font-size:0.75rem;';
+        cancelBtn.addEventListener('click', function() { cancelarCita(c.codigo); });
+        wrap.appendChild(cancelBtn);
+    } else if (estado === 'cancelada') {
+        var na = document.createElement('span');
+        na.style.cssText = 'color:#94A3B8;font-size:0.75rem;margin-right:4px;';
+        na.textContent = 'N/A';
+        wrap.appendChild(na);
+    }
+
+    if (estado !== 'cancelada') {
+        var boletaBtn = document.createElement('button');
+        boletaBtn.type = 'button';
+        boletaBtn.className = 'btn-action-view';
+        boletaBtn.title = 'Descargar Boleta de Cita';
+        boletaBtn.style.cssText = 'background:rgba(2,132,199,0.1);color:#0284C7;border:1px solid rgba(2,132,199,0.2);padding:4px 10px;border-radius:6px;cursor:pointer;font-size:0.75rem;display:flex;align-items:center;gap:6px;font-weight:500;';
+        boletaBtn.textContent = 'Boleta';
+        boletaBtn.addEventListener('click', function() { descargarBoleta(c.codigo); });
+        wrap.appendChild(boletaBtn);
+    }
+
+    td.appendChild(wrap);
+    return td;
 }
 
 function cancelarCita(codigo) {
@@ -258,22 +332,41 @@ function renderTimeline(citas) {
         container.innerHTML = '<div class="citas-empty" style="border:none"><p>No hay historial clínico disponible.</p></div>';
         return;
     }
-    container.innerHTML = citas.map(function(c) {
-        return '<div class="timeline-item">' +
-            '<div class="timeline-content">' +
-                '<div class="timeline-header">' +
-                    '<span class="timeline-codigo">' + (c.codigo||'—') + '</span>' +
-                    '<span class="timeline-fecha">' + (c.fecha||'—') + ' ' + (c.hora||'') + '</span>' +
-                '</div>' +
-                '<div class="timeline-motivo">' + (c.motivo||'Consulta Médica') + '</div>' +
-                '<div class="timeline-meta">' +
-                    'Dr. ' + (c.doctorNombre||'—') + ' · ' + (c.especialidad||'') +
-                    ' | Paciente: ' + (c.pacNombre||'') + ' ' + (c.pacApellido||'') +
-                    ' · Pago: ' + (c.metodoPago||'—') +
-                '</div>' +
-            '</div>' +
-        '</div>';
-    }).join('');
+    container.replaceChildren();
+    citas.forEach(function(c) {
+        var item = document.createElement('div');
+        item.className = 'timeline-item';
+        var content = document.createElement('div');
+        content.className = 'timeline-content';
+
+        var header = document.createElement('div');
+        header.className = 'timeline-header';
+        var codigo = document.createElement('span');
+        codigo.className = 'timeline-codigo';
+        codigo.textContent = c.codigo || '—';
+        var fecha = document.createElement('span');
+        fecha.className = 'timeline-fecha';
+        fecha.textContent = (c.fecha || '—') + ' ' + (c.hora || '');
+        header.appendChild(codigo);
+        header.appendChild(fecha);
+
+        var motivo = document.createElement('div');
+        motivo.className = 'timeline-motivo';
+        motivo.textContent = c.motivo || 'Consulta Médica';
+
+        var meta = document.createElement('div');
+        meta.className = 'timeline-meta';
+        var estadoPago = c.estadoPago || (c.metodoPago === 'inmediato' ? 'Pagado (simulado)' : 'Pendiente');
+        meta.textContent = 'Dr. ' + (c.doctorNombre || '—') + ' · ' + (c.especialidad || '')
+            + ' | Paciente: ' + (c.pacNombre || '') + ' ' + (c.pacApellido || '')
+            + ' · Pago: ' + estadoPago;
+
+        content.appendChild(header);
+        content.appendChild(motivo);
+        content.appendChild(meta);
+        item.appendChild(content);
+        container.appendChild(item);
+    });
 }
 
 function filtrar(estado, btn) {

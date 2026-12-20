@@ -1,5 +1,6 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ page import="models.Usuario" %>
+<%@ page import="configuraciones.HtmlEscape" %>
 <%
     Usuario _thUser = (Usuario) session.getAttribute("usuarioLogeado");
     if (_thUser == null) { response.sendRedirect("Login.jsp"); return; }
@@ -7,10 +8,8 @@
     String _thApellido = _thUser.getApellido() != null ? _thUser.getApellido() : "";
     String _thTitle    = (String) request.getAttribute("pageTitle");
     String _thSub      = (String) request.getAttribute("pageSubtitle");
-    String _thAction   = (String) request.getAttribute("headerActionHtml");
     if (_thTitle == null) _thTitle = "Panel";
     if (_thSub   == null) _thSub   = "";
-    if (_thAction == null) _thAction = "";
 %>
 <header class="top-header">
     <button class="sidebar-toggle" id="sidebar-toggle" title="Expandir/colapsar menú">
@@ -22,14 +21,13 @@
         </svg>
     </button>
     <div class="header-welcome">
-        <h1 class="header-page-title"><%= _thTitle %></h1>
+        <h1 class="header-page-title"><%= HtmlEscape.html(_thTitle) %></h1>
         <% if (!_thSub.isEmpty()) { %>
-            <p class="header-page-sub"><%= _thSub %></p>
+            <p class="header-page-sub"><%= HtmlEscape.html(_thSub) %><% if ("dashboard".equals(request.getAttribute("currentPage"))) { %> — <span id="fecha-actual"></span><% } %></p>
         <% } %>
     </div>
     <div class="header-actions">
-        <%= _thAction %>
-        <span class="header-greeting">Bienvenido, <strong class="highlight-name"><%= _thNombre %> <%= _thApellido %></strong></span>
+        <span class="header-greeting">Bienvenido, <strong class="highlight-name"><%= HtmlEscape.html(_thNombre) %> <%= HtmlEscape.html(_thApellido) %></strong></span>
         <!-- Puente oculto para compatibilidad con gestionPac.js -->
         <button id="btn_editar_usuario" style="display:none" onclick="openPerfilPopup()"></button>
     </div>
