@@ -14,26 +14,61 @@ import java.util.Map;
  */
 public class PacienteService {
 
-    private final PacienteDao pacienteDao = new PacienteDao();
+    private final PacienteDao pacienteDao;
+    private final ConsultaDao consultaDao;
+
+    public PacienteService() {
+        this(new PacienteDao(), new ConsultaDao());
+    }
+
+    public PacienteService(PacienteDao pacienteDao, ConsultaDao consultaDao) {
+        this.pacienteDao = pacienteDao;
+        this.consultaDao = consultaDao;
+    }
 
     public List<Map<String, Object>> listar(int usuarioId) throws SQLException {
-        return PacienteDao.obtenerTodosLosPacientes(usuarioId);
+        return pacienteDao.obtenerTodosLosPacientes(usuarioId);
     }
 
     public Map<String, Object> stats(int usuarioId) throws SQLException {
-        List<Map<String, Object>> pacientes = PacienteDao.obtenerTodosLosPacientes(usuarioId);
-        List<Map<String, Object>> citas = ConsultaDao.listarPorUsuario(usuarioId);
+        List<Map<String, Object>> pacientes = pacienteDao.obtenerTodosLosPacientes(usuarioId);
+        List<Map<String, Object>> citas = consultaDao.listarPorUsuario(usuarioId);
         Map<String, Object> stats = new LinkedHashMap<>();
         stats.put("totalPacientes", pacientes.size());
         stats.put("totalCitas", citas.size());
         return stats;
     }
 
-    public void registrar(Paciente paciente) throws SQLException, BusinessException {
-        if (pacienteDao.existePaciente(paciente.getDni(), paciente.getusuarioId())) {
-            throw new BusinessException(409, "Ya existe un paciente con esos datos.");
+    public void registrar(Paciente paciente, String dniTitular) throws SQLException, BusinessException {
+        String dni = paciente.getDni() == null ? "" : paciente.getDni().trim();
+        paciente.setDni(dni);
+
+        String dniTitularNorm = dniTitular == null ? "" : dniTitular.trim();
+        if (!dniTitularNorm.isEmpty() && dniTitularNorm.equals(dni)) {
+            throw new BusinessException(409,
+                    "El DNI del familiar no puede ser el mismo que el del titular de la cuenta.");
         }
-        pacienteDao.agregarPaciente(paciente);
+        if (pacienteDao.existeDni(dni) || pacienteDao.existePaciente(dni, paciente.getusuarioId())) {
+            throw new BusinessException(409, "Ya existe un paciente registrado con ese DNI.");
+        }
+        try {
+            pacienteDao.agregarPaciente(paciente);
+        } catch (SQLException e) {
+            if (esViolacionUnicidad(e)) {
+                throw new BusinessException(409, "Ya existe un paciente registrado con ese DNI.");
+            }
+            throw e;
+        }
+    }
+
+    private boolean esViolacionUnicidad(SQLException e) {
+        int code = e.getErrorCode();
+        if (code == 2601 || code == 2627) {
+            return true;
+        }
+        String message = e.getMessage();
+        return message != null && (message.contains("UQ_Pacientes_DNI")
+                || message.contains("UQ_Pacientes_usuario_DNI"));
     }
 
     public void editar(Paciente paciente, int usuarioId) throws SQLException, BusinessException {

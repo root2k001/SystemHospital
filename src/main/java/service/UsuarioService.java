@@ -26,6 +26,16 @@ public class UsuarioService {
     private static final BigDecimal ALTURA_MIN = new BigDecimal("0.40");
     private static final BigDecimal ALTURA_MAX = new BigDecimal("2.50");
 
+    private final UsuariosDao usuariosDao;
+
+    public UsuarioService() {
+        this(new UsuariosDao());
+    }
+
+    public UsuarioService(UsuariosDao usuariosDao) {
+        this.usuariosDao = usuariosDao;
+    }
+
     public void actualizarDatos(int usuarioId, String correo, String altura, String peso, String tipoSangre)
             throws SQLException, BusinessException {
 
@@ -42,11 +52,11 @@ public class UsuarioService {
             throw new BusinessException(400, "El tipo de sangre no es válido.");
         }
 
-        if (UsuariosDao.existeOtroUsuarioConCorreo(usuarioId, correoNorm)) {
+        if (usuariosDao.existeOtroUsuarioConCorreo(usuarioId, correoNorm)) {
             throw new BusinessException(409, "Ya existe otro usuario utilizando ese correo.");
         }
 
-        boolean actualizado = UsuariosDao.actualizarPerfil(
+        boolean actualizado = usuariosDao.actualizarPerfil(
                 usuarioId,
                 alturaNorm,
                 pesoNorm,
@@ -59,7 +69,7 @@ public class UsuarioService {
 
     public String actualizarFoto(int usuarioId, String foto) throws SQLException, BusinessException {
         String validada = validarFoto(foto);
-        boolean ok = UsuariosDao.actualizarFoto(usuarioId, validada);
+        boolean ok = usuariosDao.actualizarFoto(usuarioId, validada);
         if (!ok) {
             throw new BusinessException(500, "No se pudo guardar la foto.");
         }

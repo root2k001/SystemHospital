@@ -85,7 +85,7 @@ public class PacienteDao {
         }
     }
 
-    public static List<Map<String, Object>> obtenerTodosLosPacientes(int idUsuario) throws SQLException {
+    public List<Map<String, Object>> obtenerTodosLosPacientes(int idUsuario) throws SQLException {
         List<Map<String, Object>> listaPacientes = new ArrayList<>();
         String sql = "SELECT ID, Nombre, FechaNacimiento, Genero, Telefono, Direccion, Motivo_consulta, "
                 + "Parentesco, DNI, ApellidoPat, ApellidoMat, Correo FROM Pacientes WHERE usuario_id = ?";
@@ -146,6 +146,21 @@ public class PacienteDao {
             }
         }
         return false;
+    }
+
+    /**
+     * True when any patient row already uses this DNI, regardless of account.
+     */
+    public boolean existeDni(String dni) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM Pacientes WHERE DNI = ?";
+
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, dni);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
+        }
     }
 
     private static String emptyToNull(String value) {

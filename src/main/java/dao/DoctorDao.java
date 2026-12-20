@@ -16,7 +16,7 @@ import java.util.Map;
 
 public class DoctorDao {
 
-    public static List<String> listarEspecialidades() throws SQLException {
+    public List<String> listarEspecialidades() throws SQLException {
         List<String> lista = new ArrayList<>();
         String sql = "SELECT DISTINCT especialidad FROM Doctores WHERE activo = 1 ORDER BY especialidad";
 
@@ -31,7 +31,7 @@ public class DoctorDao {
         return lista;
     }
 
-    public static List<Map<String, Object>> listarDoctoresPorEspecialidad(String especialidad)
+    public List<Map<String, Object>> listarDoctoresPorEspecialidad(String especialidad)
             throws SQLException {
 
         List<Map<String, Object>> lista = new ArrayList<>();
@@ -61,7 +61,7 @@ public class DoctorDao {
         return lista;
     }
 
-    public static Map<String, List<String>> listarHorariosPorDoctor(int doctorId)
+    public Map<String, List<String>> listarHorariosPorDoctor(int doctorId)
             throws SQLException {
 
         Map<String, List<String>> horarios = new LinkedHashMap<>();
@@ -89,7 +89,7 @@ public class DoctorDao {
         return horarios;
     }
 
-    public static boolean estaOcupado(int doctorId, String fecha, String hora)
+    public boolean estaOcupado(int doctorId, String fecha, String hora)
             throws SQLException {
 
         String sql = "SELECT COUNT(*) FROM Consultas "
@@ -111,7 +111,7 @@ public class DoctorDao {
         return false;
     }
 
-    public static Doctor obtenerActivoPorId(int doctorId) throws SQLException {
+    public Doctor obtenerActivoPorId(int doctorId) throws SQLException {
         String sql = "SELECT ID, nombre, especialidad, CML, celular, correo, imagen, activo, "
                 + "bio, rating, precio, avatar_emoji, duracion_min "
                 + "FROM Doctores WHERE ID = ? AND activo = 1";
@@ -143,7 +143,7 @@ public class DoctorDao {
         }
     }
 
-    public static BigDecimal obtenerPrecioActivo(int doctorId) throws SQLException {
+    public BigDecimal obtenerPrecioActivo(int doctorId) throws SQLException {
         String sql = "SELECT precio FROM Doctores WHERE ID = ? AND activo = 1";
         try (Connection con = SqlServerConexion.conectar();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -157,7 +157,7 @@ public class DoctorDao {
         return null;
     }
 
-    public static boolean horarioActivoExiste(int doctorId, String diaSemana, String horaInicio)
+    public boolean horarioActivoExiste(int doctorId, String diaSemana, String horaInicio)
             throws SQLException {
         String sql = "SELECT COUNT(*) FROM Horarios h "
                 + "INNER JOIN Doctores d ON d.ID = h.doctor_id "
@@ -174,7 +174,7 @@ public class DoctorDao {
         }
     }
 
-    public static List<String> listarHorasOcupadas(int doctorId, String fecha) throws SQLException {
+    public List<String> listarHorasOcupadas(int doctorId, String fecha) throws SQLException {
         List<String> horas = new ArrayList<>();
         String sql = "SELECT hora FROM Consultas "
                 + "WHERE doctor_id = ? AND fecha = ? AND estado <> 'Cancelada' "

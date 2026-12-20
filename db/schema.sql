@@ -59,8 +59,27 @@ BEGIN
         Motivo_consulta  NVARCHAR(250)     NULL,
         usuario_id       INT               NOT NULL,
         CONSTRAINT FK_Pacientes_Usuarios FOREIGN KEY (usuario_id) REFERENCES dbo.Usuarios (ID),
-        CONSTRAINT UQ_Pacientes_usuario_DNI UNIQUE (usuario_id, DNI)
+        CONSTRAINT UQ_Pacientes_usuario_DNI UNIQUE (usuario_id, DNI),
+        CONSTRAINT UQ_Pacientes_DNI UNIQUE (DNI)
     );
+END
+GO
+
+IF OBJECT_ID(N'dbo.Pacientes', N'U') IS NOT NULL
+   AND NOT EXISTS (
+        SELECT 1
+        FROM sys.indexes
+        WHERE name = N'UQ_Pacientes_DNI'
+          AND object_id = OBJECT_ID(N'dbo.Pacientes')
+   )
+   AND NOT EXISTS (
+        SELECT DNI
+        FROM dbo.Pacientes
+        GROUP BY DNI
+        HAVING COUNT(*) > 1
+   )
+BEGIN
+    CREATE UNIQUE INDEX UQ_Pacientes_DNI ON dbo.Pacientes (DNI);
 END
 GO
 

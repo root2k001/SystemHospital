@@ -1,0 +1,200 @@
+package service;
+
+import dao.UsuariosDao;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
+import java.util.Base64;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class UsuarioServiceTest {
+
+    @Mock
+    private UsuariosDao usuariosDao;
+
+    private UsuarioService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new UsuarioService(usuariosDao);
+    }
+
+    @Test
+    void aceptaJpegPngGifYWebpConFirmaCorrecta() throws Exception {
+        assertTrue(service.validarFoto(dataUrl("image/jpeg", jpegBytes())).startsWith("data:image/jpeg;base64,"));
+        assertTrue(service.validarFoto(dataUrl("image/png", pngBytes())).startsWith("data:image/png;base64,"));
+        assertTrue(service.validarFoto(dataUrl("image/gif", gifBytes())).startsWith("data:image/gif;base64,"));
+        assertTrue(service.validarFoto(dataUrl("image/webp", webpBytes())).startsWith("data:image/webp;base64,"));
+    }
+
+    @Test
+    void normalizaImageJpgAJpeg() throws Exception {
+        String result = service.validarFoto(dataUrl("image/jpg", jpegBytes()));
+        assertTrue(result.startsWith("data:image/jpeg;base64,"));
+    }
+
+    @Test
+    void rechazaMimeNoPermitido() {
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.validarFoto("data:image/svg+xml;base64,PHN2Zz4="));
+        assertEquals(400, error.getHttpStatus());
+    }
+
+    @Test
+    void rechazaContenidoQueNoCoincideConElMime() {
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.validarFoto(dataUrl("image/png", jpegBytes())));
+        assertEquals(400, error.getHttpStatus());
+        assertTrue(error.getMessage().contains("no coincide"));
+    }
+
+    @Test
+    void rechazaFotoDemasiadoGrande() {
+        byte[] huge = new byte[400_001];
+        huge[0] = (byte) 0xFF;
+        huge[1] = (byte) 0xD8;
+        huge[2] = (byte) 0xFF;
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.validarFoto(dataUrl("image/jpeg", huge)));
+        assertEquals(400, error.getHttpStatus());
+        assertTrue(error.getMessage().contains("tamaño"));
+    }
+
+    @Test
+    void rechazaPesoFueraDeRango() throws Exception {
+        BusinessException bajo = assertThrows(BusinessException.class,
+                () -> service.actualizarDatos(1, "ana@exampleclinic.test", "1.70", "1.9", "O+"));
+        assertEquals(400, bajo.getHttpStatus());
+
+        BusinessException alto = assertThrows(BusinessException.class,
+                () -> service.actualizarDatos(1, "ana@exampleclinic.test", "1.70", "400.1", "O+"));
+        assertEquals(400, alto.getHttpStatus());
+        verify(usuariosDao, never()).actualizarPerfil(anyInt(), any(), any(), any(), any());
+    }
+
+    @Test
+    void aceptaPesoEnLosLimites() throws Exception {
+        stubPerfilOk();
+        service.actualizarDatos(1, "ana@exampleclinic.test", "1.70", "2", "O+");
+        service.actualizarDatos(1, "ana@exampleclinic.test", "1.70", "400", "O+");
+        verify(usuariosDao).actualizarPerfil(eq(1), eq("1.7"), eq("2"), eq("O+"), eq("ana@exampleclinic.test"));
+        verify(usuariosDao).actualizarPerfil(eq(1), eq("1.7"), eq("400"), eq("O+"), eq("ana@exampleclinic.test"));
+    }
+
+    @Test
+    void rechazaAlturaFueraDeRango() throws Exception {
+        BusinessException bajo = assertThrows(BusinessException.class,
+                () -> service.actualizarDatos(1, "ana@exampleclinic.test", "0.39", "70", "O+"));
+        assertEquals(400, bajo.getHttpStatus());
+
+        BusinessException alto = assertThrows(BusinessException.class,
+                () -> service.actualizarDatos(1, "ana@exampleclinic.test", "2.51", "70", "O+"));
+        assertEquals(400, alto.getHttpStatus());
+        verify(usuariosDao, never()).actualizarPerfil(anyInt(), any(), any(), any(), any());
+    }
+
+    @Test
+    void aceptaAlturaEnLosLimites() throws Exception {
+        stubPerfilOk();
+        service.actualizarDatos(1, "ana@exampleclinic.test", "0.40", "70", "");
+        service.actualizarDatos(1, "ana@exampleclinic.test", "2.50", "70", "");
+        verify(usuariosDao).actualizarPerfil(eq(1), eq("0.4"), eq("70"), isNull(), eq("ana@exampleclinic.test"));
+        verify(usuariosDao).actualizarPerfil(eq(1), eq("2.5"), eq("70"), isNull(), eq("ana@exampleclinic.test"));
+    }
+
+    @Test
+    void rechazaPesoOAlturaNoNumericos() {
+        assertEquals(400, assertThrows(BusinessException.class,
+                () -> service.actualizarDatos(1, "ana@exampleclinic.test", "1.70", "abc", "O+"))
+                .getHttpStatus());
+        assertEquals(400, assertThrows(BusinessException.class,
+                () -> service.actualizarDatos(1, "ana@exampleclinic.test", "alto", "70", "O+"))
+                .getHttpStatus());
+    }
+
+    @Test
+    void falloDeBaseAlActualizarPerfilSePropaga() throws Exception {
+        when(usuariosDao.existeOtroUsuarioConCorreo(1, "ana@exampleclinic.test")).thenReturn(false);
+        when(usuariosDao.actualizarPerfil(anyInt(), anyString(), anyString(), any(), anyString()))
+                .thenThrow(new SQLException("disk error"));
+
+        SQLException error = assertThrows(SQLException.class,
+                () -> service.actualizarDatos(1, "ana@exampleclinic.test", "1.70", "70", "O+"));
+        assertEquals("disk error", error.getMessage());
+    }
+
+    @Test
+    void actualizacionSinFilasNoSeInformaComoExito() throws Exception {
+        when(usuariosDao.existeOtroUsuarioConCorreo(1, "ana@exampleclinic.test")).thenReturn(false);
+        when(usuariosDao.actualizarPerfil(anyInt(), anyString(), anyString(), any(), anyString()))
+                .thenReturn(false);
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.actualizarDatos(1, "ana@exampleclinic.test", "1.70", "70", "O+"));
+        assertEquals(500, error.getHttpStatus());
+    }
+
+    private void stubPerfilOk() throws SQLException {
+        when(usuariosDao.existeOtroUsuarioConCorreo(1, "ana@exampleclinic.test")).thenReturn(false);
+        when(usuariosDao.actualizarPerfil(anyInt(), anyString(), anyString(), any(), anyString()))
+                .thenReturn(true);
+    }
+
+    private static String dataUrl(String mime, byte[] bytes) {
+        return "data:" + mime + ";base64," + Base64.getEncoder().encodeToString(bytes);
+    }
+
+    private static byte[] jpegBytes() {
+        byte[] bytes = new byte[16];
+        bytes[0] = (byte) 0xFF;
+        bytes[1] = (byte) 0xD8;
+        bytes[2] = (byte) 0xFF;
+        return bytes;
+    }
+
+    private static byte[] pngBytes() {
+        byte[] bytes = new byte[16];
+        bytes[0] = (byte) 0x89;
+        bytes[1] = 0x50;
+        bytes[2] = 0x4E;
+        bytes[3] = 0x47;
+        return bytes;
+    }
+
+    private static byte[] gifBytes() {
+        byte[] bytes = "GIF89a......".getBytes(StandardCharsets.US_ASCII);
+        byte[] padded = new byte[16];
+        System.arraycopy(bytes, 0, padded, 0, bytes.length);
+        return padded;
+    }
+
+    private static byte[] webpBytes() {
+        byte[] bytes = new byte[16];
+        bytes[0] = 'R';
+        bytes[1] = 'I';
+        bytes[2] = 'F';
+        bytes[3] = 'F';
+        bytes[8] = 'W';
+        bytes[9] = 'E';
+        bytes[10] = 'B';
+        bytes[11] = 'P';
+        return bytes;
+    }
+}

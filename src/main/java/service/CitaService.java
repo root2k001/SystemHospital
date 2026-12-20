@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
@@ -31,8 +32,22 @@ public class CitaService {
     private static final char[] CODIGO_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray();
     private static final int MOTIVO_MAX = 250;
 
+    private final ConsultaDao consultaDao;
+    private final DoctorDao doctorDao;
+    private final Clock clock;
+
+    public CitaService() {
+        this(new ConsultaDao(), new DoctorDao(), Clock.system(PeruTime.ZONE));
+    }
+
+    public CitaService(ConsultaDao consultaDao, DoctorDao doctorDao, Clock clock) {
+        this.consultaDao = consultaDao;
+        this.doctorDao = doctorDao;
+        this.clock = clock;
+    }
+
     public List<Map<String, Object>> listarPorUsuario(int usuarioId) throws SQLException {
-        return ConsultaDao.listarPorUsuario(usuarioId);
+        return consultaDao.listarPorUsuario(usuarioId);
     }
 
     public List<String> listarHorasOcupadas(int doctorId, String fecha)
@@ -44,17 +59,17 @@ public class CitaService {
         if (parsed == null) {
             throw new BusinessException(400, "La fecha debe tener el formato AAAA-MM-DD.");
         }
-        if (DoctorDao.obtenerActivoPorId(doctorId) == null) {
+        if (doctorDao.obtenerActivoPorId(doctorId) == null) {
             throw new BusinessException(404, "El médico no está disponible.");
         }
-        return DoctorDao.listarHorasOcupadas(doctorId, parsed.toString());
+        return doctorDao.listarHorasOcupadas(doctorId, parsed.toString());
     }
 
     public boolean cancelar(String codigo, int usuarioId) throws SQLException, BusinessException {
         if (codigo == null || codigo.isBlank()) {
             throw new BusinessException(400, "El código de reserva es obligatorio.");
         }
-        return ConsultaDao.cancelarCita(codigo.trim(), usuarioId);
+        return consultaDao.cancelarCita(codigo.trim(), usuarioId);
     }
 
     public Map<String, Object> reservar(Usuario usuario, ReservaRequest request)
@@ -88,27 +103,27 @@ public class CitaService {
         }
 
         ZonedDateTime citaEnLima = PeruTime.at(fecha, hora);
-        if (!citaEnLima.isAfter(PeruTime.now())) {
+        if (!citaEnLima.isAfter(PeruTime.now(clock))) {
             throw new BusinessException(400, "Solo se pueden reservar citas en una fecha y hora futuras.");
         }
 
-        Doctor doctor = DoctorDao.obtenerActivoPorId(request.doctorId);
+        Doctor doctor = doctorDao.obtenerActivoPorId(request.doctorId);
         if (doctor == null) {
             throw new BusinessException(400, "El médico seleccionado no existe o no está activo.");
         }
 
         String diaSemana = PeruTime.diaSemana(fecha);
-        if (!DoctorDao.horarioActivoExiste(doctor.getId(), diaSemana, horaRaw)) {
+        if (!doctorDao.horarioActivoExiste(doctor.getId(), diaSemana, horaRaw)) {
             throw new BusinessException(400, "El horario seleccionado no pertenece a la agenda activa del médico.");
         }
 
-        if (DoctorDao.estaOcupado(doctor.getId(), fecha.toString(), horaRaw)) {
+        if (doctorDao.estaOcupado(doctor.getId(), fecha.toString(), horaRaw)) {
             throw new BusinessException(409, "El horario seleccionado ya no está disponible. Por favor elige otro.");
         }
 
         int pacienteId = resolverPaciente(usuario, tipoReserva, request.pacienteId);
 
-        BigDecimal subtotal = DoctorDao.obtenerPrecioActivo(doctor.getId());
+        BigDecimal subtotal = doctorDao.obtenerPrecioActivo(doctor.getId());
         if (subtotal == null) {
             throw new BusinessException(400, "No se pudo obtener el precio del médico.");
         }
@@ -146,7 +161,7 @@ public class CitaService {
     private int resolverPaciente(Usuario usuario, String tipoReserva, int pacienteId)
             throws SQLException, BusinessException {
         if ("titular".equals(tipoReserva)) {
-            int titularId = ConsultaDao.obtenerOCrearPacienteTitular(usuario);
+            int titularId = consultaDao.obtenerOCrearPacienteTitular(usuario);
             if (titularId < 0) {
                 throw new BusinessException(500, "No se pudo identificar el paciente titular.");
             }
@@ -155,7 +170,7 @@ public class CitaService {
         if (pacienteId <= 0) {
             throw new BusinessException(400, "Se debe seleccionar un familiar/conocido registrado.");
         }
-        if (!ConsultaDao.pacientePerteneceAUsuario(pacienteId, usuario.getId())) {
+        if (!consultaDao.pacientePerteneceAUsuario(pacienteId, usuario.getId())) {
             throw new BusinessException(403, "El paciente seleccionado no pertenece a tu cuenta.");
         }
         return pacienteId;
@@ -165,7 +180,7 @@ public class CitaService {
         SQLException lastUnique = null;
         for (int intento = 0; intento < 5; intento++) {
             try {
-                int id = ConsultaDao.registrarCita(consulta);
+                int id = consultaDao.registrarCita(consulta);
                 if (id <= 0) {
                     throw new SQLException("No se pudo registrar la cita.");
                 }
