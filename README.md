@@ -67,6 +67,23 @@ Exporta las variables de entorno en el proceso de Tomcat (`setenv.sh` o equivale
 - Los servicios reciben DAO y reloj por constructor para poder probarlos sin SQL Server.
 - Un reloj fijo comprueba que, después de las 19:00 en `America/Lima`, la fecha de la cita no salta al día UTC siguiente.
 - `.github/workflows/ci.yml` ejecuta `mvn --batch-mode clean test package` con Java 17 (Temurin).
+- Validación de unicidad de DNI al registrar pacientes (responde HTTP 409 con mensaje claro si el DNI ya existe en `Pacientes` o coincide con el DNI del usuario titular) y `.gitattributes` para forzar saltos de línea LF en scripts `.sh`.
+
+## Etapa 4 (plan actualizado)
+
+- **Acceso de médicos**: vista para que el médico consulte su agenda y marque citas como `Completada`.
+- **Motivo de consulta obligatorio**: exigir el campo `motivo de consulta` al agendar una cita.
+- **Reseñas y calificación de médicos**: nueva tabla de reseñas (`paciente_id`, `doctor_id`, `consulta_id`, puntuación de 1 a 5 y comentario opcional), vinculada a una cita `Completada` para que el paciente solo pueda calificar después de atendida la consulta, recalculando automáticamente la columna `Doctores.rating`.
+- **Cierre de las 5 brechas de validación prioritarias**:
+  - Validación en servidor al registrar usuario titular (campos obligatorios, formato de DNI, formato de correo, fecha de nacimiento no futura y longitudes máximas).
+  - Correo duplicado en registro de usuario devolviendo HTTP 409 con mensaje claro en lugar de error 500.
+  - Validación en servidor al registrar o editar paciente/familiar (formato de DNI, correo, teléfono, fecha de nacimiento y longitudes máximas).
+  - Quitar `ON DELETE CASCADE` en la relación `Pacientes`–`Consultas`: al eliminar un paciente, archivar su historial de citas en lugar de borrarlo, y volver a vincular ese historial archivado si se vuelve a registrar el mismo DNI.
+  - Impedir que un mismo paciente reserve con dos médicos distintos en la misma fecha y hora, mostrando una alerta con la hora y el médico de la cita ya existente.
+
+## Fuera de alcance (versión 2)
+
+- Panel de administración para gestionar horarios de médicos y notificaciones reales por correo (SendGrid/Mailgun) quedan para la versión 2, fuera del plan de 5 etapas.
 
 ## Etapa 2
 
