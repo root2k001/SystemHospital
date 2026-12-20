@@ -1,10 +1,10 @@
 package dao;
 
-import configuraciones.AppLog;
 import configuraciones.PasswordHasher;
 import configuraciones.SqlServerConexion;
 import models.Usuario;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -145,11 +145,6 @@ public class UsuariosDao {
             ps.setObject(index, null);
             return;
         }
-        try {
-            ps.setBigDecimal(index, new java.math.BigDecimal(value.trim()));
-        } catch (NumberFormatException e) {
-            AppLog.warn(UsuariosDao.class, "Valor numérico de perfil inválido.");
-            ps.setObject(index, null);
-        }
+        ps.setBigDecimal(index, new BigDecimal(value.trim()));
     }
 }

@@ -1,7 +1,9 @@
 package dao;
 
 import configuraciones.SqlServerConexion;
+import models.Doctor;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -107,5 +109,86 @@ public class DoctorDao {
             }
         }
         return false;
+    }
+
+    public static Doctor obtenerActivoPorId(int doctorId) throws SQLException {
+        String sql = "SELECT ID, nombre, especialidad, CML, celular, correo, imagen, activo, "
+                + "bio, rating, precio, avatar_emoji, duracion_min "
+                + "FROM Doctores WHERE ID = ? AND activo = 1";
+
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, doctorId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                Doctor doctor = new Doctor();
+                doctor.setId(rs.getInt("ID"));
+                doctor.setNombre(rs.getString("nombre"));
+                doctor.setEspecialidad(rs.getString("especialidad"));
+                doctor.setCML(rs.getString("CML"));
+                doctor.setCelular(rs.getString("celular"));
+                doctor.setCorreo(rs.getString("correo"));
+                doctor.setImagen(rs.getString("imagen"));
+                doctor.setActivo(rs.getBoolean("activo"));
+                doctor.setBio(rs.getString("bio"));
+                doctor.setRating(rs.getDouble("rating"));
+                BigDecimal precio = rs.getBigDecimal("precio");
+                doctor.setPrecio(precio != null ? precio.doubleValue() : 0);
+                doctor.setAvatarEmoji(rs.getString("avatar_emoji"));
+                doctor.setDuracionMin(rs.getInt("duracion_min"));
+                return doctor;
+            }
+        }
+    }
+
+    public static BigDecimal obtenerPrecioActivo(int doctorId) throws SQLException {
+        String sql = "SELECT precio FROM Doctores WHERE ID = ? AND activo = 1";
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, doctorId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getBigDecimal("precio");
+                }
+            }
+        }
+        return null;
+    }
+
+    public static boolean horarioActivoExiste(int doctorId, String diaSemana, String horaInicio)
+            throws SQLException {
+        String sql = "SELECT COUNT(*) FROM Horarios h "
+                + "INNER JOIN Doctores d ON d.ID = h.doctor_id "
+                + "WHERE h.doctor_id = ? AND h.dia_semana = ? AND h.hora_inicio = ? "
+                + "AND h.activo = 1 AND d.activo = 1";
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, doctorId);
+            ps.setString(2, diaSemana);
+            ps.setString(3, horaInicio);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
+        }
+    }
+
+    public static List<String> listarHorasOcupadas(int doctorId, String fecha) throws SQLException {
+        List<String> horas = new ArrayList<>();
+        String sql = "SELECT hora FROM Consultas "
+                + "WHERE doctor_id = ? AND fecha = ? AND estado <> 'Cancelada' "
+                + "ORDER BY hora";
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, doctorId);
+            ps.setString(2, fecha);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    horas.add(rs.getString("hora"));
+                }
+            }
+        }
+        return horas;
     }
 }

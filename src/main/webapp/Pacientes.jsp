@@ -183,23 +183,46 @@
         table.style.display = 'table';
         empty.style.display = 'none';
 
-        tbody.innerHTML = pacs.map(function(p) {
-            var nombre = (p.Nombre||p.nombre||'') + ' ' + (p.ApellidoPat||p.apellidoPat||'');
+        tbody.replaceChildren();
+        pacs.forEach(function(p) {
+            var nombre = ((p.Nombre||p.nombre||'') + ' ' + (p.ApellidoPat||p.apellidoPat||'')).trim();
             var dni = (p.DNI||p.dni||'');
-            return '<tr>' +
-                '<td>' + nombre.trim() + '</td>' +
-                '<td><span class="par-badge">' + (p.Parentesco||p.parentesco||'—') + '</span></td>' +
-                '<td>' + dni + '</td>' +
-                '<td>' + (p.Genero||p.genero||'—') + '</td>' +
-                '<td>' + (p.Telefono||p.telefono||'—') + '</td>' +
-                '<td>' + (p.Correo||p.correo||'—') + '</td>' +
-                '<td>' + (p.Motivo_consulta||p.motivo||'—') + '</td>' +
-                '<td>' +
-                    '<button class="btn-tbl btn-tbl-edit btn-accion-pacienes btn-editar" data-dni="' + dni + '">✏️ Editar</button> ' +
-                    '<button class="btn-tbl btn-tbl-del btn-accion-pacienes btn-eliminar" data-dni="' + dni + '">🗑️ Eliminar</button>' +
-                '</td>' +
-            '</tr>';
-        }).join('');
+            var tr = document.createElement('tr');
+            tr.appendChild(celdaPac(nombre));
+            var tdPar = document.createElement('td');
+            var badge = document.createElement('span');
+            badge.className = 'par-badge';
+            badge.textContent = p.Parentesco||p.parentesco||'—';
+            tdPar.appendChild(badge);
+            tr.appendChild(tdPar);
+            tr.appendChild(celdaPac(dni));
+            tr.appendChild(celdaPac(p.Genero||p.genero||'—'));
+            tr.appendChild(celdaPac(p.Telefono||p.telefono||'—'));
+            tr.appendChild(celdaPac(p.Correo||p.correo||'—'));
+            tr.appendChild(celdaPac(p.Motivo_consulta||p.motivo||'—'));
+
+            var tdAcc = document.createElement('td');
+            tdAcc.appendChild(botonPaciente('btn-tbl btn-tbl-edit btn-accion-pacienes btn-editar', dni, 'Editar'));
+            tdAcc.appendChild(document.createTextNode(' '));
+            tdAcc.appendChild(botonPaciente('btn-tbl btn-tbl-del btn-accion-pacienes btn-eliminar', dni, 'Eliminar'));
+            tr.appendChild(tdAcc);
+            tbody.appendChild(tr);
+        });
+    }
+
+    function celdaPac(text) {
+        var td = document.createElement('td');
+        td.textContent = text;
+        return td;
+    }
+
+    function botonPaciente(className, dni, label) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = className;
+        btn.dataset.dni = dni;
+        btn.textContent = label;
+        return btn;
     }
 </script>
 </body>

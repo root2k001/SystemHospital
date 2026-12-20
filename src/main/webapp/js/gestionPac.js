@@ -12,6 +12,21 @@ document.addEventListener('DOMContentLoaded', function () {
 		}, 400);
 	}
 
+	function celdaTexto(text) {
+		var td = document.createElement('td');
+		td.textContent = text == null ? '' : String(text);
+		return td;
+	}
+
+	function botonAccion(className, dni, label) {
+		var btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = className;
+		btn.dataset.dni = dni;
+		btn.textContent = label;
+		return btn;
+	}
+
 	function showToast(type, title, message) {
         var toast = document.getElementById('etiqueta-respuesta');
         var toastIcon = document.getElementById('toast-icon-container');
@@ -99,15 +114,14 @@ document.addEventListener('DOMContentLoaded', function () {
               listaPacientesData.forEach(function (paciente) {
                 var fila = document.createElement('tr');
                 var dni = paciente.DNI || paciente.dni || '';
-                fila.innerHTML =
-                  '<td>' + (paciente.nombre || '') + '</td>' +
-                  '<td>' + (paciente.genero || '') + '</td>' +
-                  '<td>' + (paciente.telefono || '') + '</td>' +
-                  '<td>' + (paciente.motivo || '') + '</td>' +
-                  '<td>' +
-                    '<button class="btn-accion-pacienes btn-editar" data-dni="' + dni + '">editar</button>' +
-                    '<button class="btn-accion-pacienes btn-eliminar" data-dni="' + dni + '">eliminar</button>' +
-                  '</td>';
+                fila.appendChild(celdaTexto(paciente.nombre || ''));
+                fila.appendChild(celdaTexto(paciente.genero || ''));
+                fila.appendChild(celdaTexto(paciente.telefono || ''));
+                fila.appendChild(celdaTexto(paciente.motivo || ''));
+                var acciones = document.createElement('td');
+                acciones.appendChild(botonAccion('btn-accion-pacienes btn-editar', dni, 'editar'));
+                acciones.appendChild(botonAccion('btn-accion-pacienes btn-eliminar', dni, 'eliminar'));
+                fila.appendChild(acciones);
                 tbodyPacientes.appendChild(fila);
               });
             }

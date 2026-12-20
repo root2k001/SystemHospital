@@ -1,6 +1,6 @@
 # SystemHospital
 
-Portal de citas médicas familiares. Esta rama cubre la etapa 1: compilación Maven, configuración por entorno, esquema SQL y controles de seguridad básicos.
+Portal de citas médicas familiares. Esta rama cubre la etapa 2: capa de servicio, fechas en hora de Perú, horarios ocupados reales, validación de reservas en el servidor y protección XSS.
 
 ## Requisitos
 
@@ -61,10 +61,14 @@ SQL Server en contenedor necesita al menos 2 GB de RAM.
 
 Exporta las variables de entorno en el proceso de Tomcat (`setenv.sh` o equivalente), copia `target/SystemHospital.war` a `webapps/` y arranca Tomcat.
 
-## Notas para la etapa 2
+## Etapa 2
 
-- Validar en el servidor fechas futuras y que el horario pertenezca al médico.
-- Corregir la fecha UTC en `agendarCita.js` (después de las 19:00 hora de Perú se guarda el día siguiente).
-- Marcar horarios ocupados desde el servidor, no desde `localStorage`.
-- Escapar datos de usuario en JSP/JS (XSS).
-- El pago sigue siendo una simulación de interfaz.
+- Los servlets delegan reglas de negocio a `service.*`; los DAO solo consultan SQL Server.
+- `AgendarCita.jsp` ya no consulta la base: carga pacientes y horarios por servlet.
+- Las fechas de cita se interpretan en `America/Lima`.
+- Los horarios ocupados se leen de `Consultas` (`estado <> 'Cancelada'`).
+- El servidor valida fecha futura, médico activo, agenda, `metodoPago` y `tipoReserva`.
+- El precio, IGV (18%) y total se calculan con el precio del médico en la base.
+- Un choque de reserva concurrente responde HTTP 409.
+- «Pagar ahora» es una simulación declarada: `Pendiente` o `Pagado (simulado)`. No se piden datos de tarjeta.
+- Los datos de usuario se escapan en JSP y en el DOM.

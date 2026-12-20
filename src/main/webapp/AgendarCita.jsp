@@ -1,8 +1,9 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8"
     pageEncoding="UTF-8"%>
 <%@ page import="models.Usuario" %>
-<%@ page import="dao.PacienteDao" %>
-<%@ page import="java.util.List" %>
+<%@ page import="configuraciones.HtmlEscape" %>
+<%@ page import="configuraciones.JsonViews" %>
+<%@ page import="java.util.LinkedHashMap" %>
 <%@ page import="java.util.Map" %>
 
 <%
@@ -12,43 +13,13 @@
         return;
     }
 
-    // Load patient list for this user
-    List<Map<String, Object>> pacientes = null;
-    try {
-        pacientes = PacienteDao.obtenerTodosLosPacientes(usuario.getId());
-    } catch (Exception e) {
-        pacientes = new java.util.ArrayList<>();
-    }
-
-    // Build JSON for patients (excluding Titular)
-    StringBuilder pacientesJson = new StringBuilder("[");
-    int countFamiliares = 0;
-    if (pacientes != null) {
-        for (int i = 0; i < pacientes.size(); i++) {
-            Map<String, Object> p = pacientes.get(i);
-            String parentesco = String.valueOf(p.getOrDefault("parentesco",""));
-            if ("Titular".equalsIgnoreCase(parentesco)) continue;
-            
-            if (countFamiliares > 0) pacientesJson.append(",");
-            pacientesJson.append("{");
-            pacientesJson.append("\"id\":").append(p.getOrDefault("id","0")).append(",");
-            pacientesJson.append("\"nombre\":\"").append(escapeJs(String.valueOf(p.getOrDefault("nombre","")))).append("\",");
-            pacientesJson.append("\"apellidoPat\":\"").append(escapeJs(String.valueOf(p.getOrDefault("apellidoPat","")))).append("\",");
-            pacientesJson.append("\"apellidoMat\":\"").append(escapeJs(String.valueOf(p.getOrDefault("apellidoMat","")))).append("\",");
-            pacientesJson.append("\"DNI\":\"").append(escapeJs(String.valueOf(p.getOrDefault("DNI","")))).append("\",");
-            pacientesJson.append("\"correo\":\"").append(escapeJs(String.valueOf(p.getOrDefault("correo","")))).append("\",");
-            pacientesJson.append("\"parentesco\":\"").append(escapeJs(parentesco)).append("\"");
-            pacientesJson.append("}");
-            countFamiliares++;
-        }
-    }
-    pacientesJson.append("]");
-%>
-<%!
-    private String escapeJs(String s) {
-        if (s == null) return "";
-        return s.replace("\\","\\\\").replace("\"","\\\"").replace("\n","\\n").replace("\r","\\r");
-    }
+    Map<String, Object> usuarioJs = new LinkedHashMap<>();
+    usuarioJs.put("id", usuario.getId());
+    usuarioJs.put("nombre", usuario.getNombre() != null ? usuario.getNombre() : "");
+    usuarioJs.put("apellido", usuario.getApellido() != null ? usuario.getApellido() : "");
+    usuarioJs.put("correo", usuario.getCorreo() != null ? usuario.getCorreo() : "");
+    usuarioJs.put("dni", usuario.getDni() != null ? usuario.getDni() : "");
+    usuarioJs.put("sexo", usuario.getSexo() != null ? usuario.getSexo() : "");
 %>
 
 <!DOCTYPE html>
@@ -141,7 +112,7 @@
                             <h3>Para m&iacute;</h3>
                             <p>La cita es para ti como titular de la cuenta. Se usar&aacute;n tus datos de perfil.</p>
                             <span class="badge badge-primary" style="margin-top:4px;">
-                                <%= usuario.getNombre() %> <%= usuario.getApellido() %>
+                                <%= HtmlEscape.html(usuario.getNombre()) %> <%= HtmlEscape.html(usuario.getApellido()) %>
                             </span>
                         </div>
 
@@ -155,8 +126,8 @@
                             </div>
                             <h3>Para familiar / conocido</h3>
                             <p>Agenda la cita para alguien registrado como tu paciente en el sistema.</p>
-                            <span class="badge badge-primary" style="margin-top:4px; background:var(--accent-light); color:#0E7490;">
-                                <%= countFamiliares %> paciente(s) registrado(s)
+                            <span class="badge badge-primary" id="familiares-count" style="margin-top:4px; background:var(--accent-light); color:#0E7490;">
+                                0 paciente(s) registrado(s)
                             </span>
                         </div>
                     </div>
@@ -315,7 +286,7 @@
                         <div class="payment-card">
                             <div class="payment-card-header">
                                 <h3>&#128179; Pago de Consulta</h3>
-                                <p>Elige tu m&eacute;todo de pago preferido</p>
+                                <p>El pago en l&iacute;nea es una simulaci&oacute;n. No se solicitan ni guardan datos de tarjeta.</p>
                             </div>
 
                             <div class="price-display">
@@ -331,7 +302,7 @@
 
                                 <button class="btn-pay-now" id="btn-pay-now">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
-                                    Pagar Ahora (Online)
+                                    Pagar ahora (simulaci&oacute;n)
                                 </button>
 
                                 <div class="pay-divider">&mdash; &oacute; &mdash;</div>
@@ -343,7 +314,7 @@
 
                                 <div class="payment-badge">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                                    Reserva instantánea y segura
+                                    Simulaci&oacute;n de pago: Pendiente o Pagado (simulado)
                                 </div>
                             </div>
                         </div>
@@ -515,13 +486,13 @@
             </table>
 
             <div class="invoice-total-row">
-                <div class="invoice-total-label">Total Pagado</div>
+                <div class="invoice-total-label">Total (pago simulado)</div>
                 <div class="invoice-total-amount" id="inv-total">S/. 0.00</div>
             </div>
 
             <div class="invoice-paid-badge">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                PAGO CONFIRMADO &mdash; Hospira Premium
+                PAGO SIMULADO &mdash; no se proces&oacute; un cobro real
             </div>
 
             <div class="invoice-footer-note">
@@ -554,26 +525,12 @@
 
 <!-- =================== JSP DATA INJECTION =================== -->
 <script>
-    // Inject JSP session data as JS variables (safe escaped)
-    window.HOSPIRA_USUARIO = {
-        id:       <%= usuario.getId() %>,
-        nombre:   "<%= escapeJs(usuario.getNombre()) %>",
-        apellido: "<%= escapeJs(usuario.getApellido()) %>",
-        correo:   "<%= escapeJs(usuario.getCorreo() != null ? usuario.getCorreo() : "") %>",
-        dni:      "<%= escapeJs(usuario.getDni() != null ? usuario.getDni() : "") %>",
-        sexo:     "<%= escapeJs(usuario.getSexo() != null ? usuario.getSexo() : "") %>"
-    };
-
-    window.HOSPIRA_PACIENTES = <%= pacientesJson.toString() %>;
-
-    // Also link invoice footer code field
-    document.addEventListener('DOMContentLoaded', function() {
-        var footerCode = document.getElementById('inv-codigo-footer');
-        // Will be filled by renderInvoice()
-    });
+    window.HOSPIRA_USUARIO = <%= JsonViews.toScriptJson(usuarioJs) %>;
+    window.HOSPIRA_PACIENTES = [];
 </script>
 
 <!-- =================== SCRIPTS =================== -->
+<script src="js/domSafe.js" defer></script>
 <script src="js/agendarCita.js" defer></script>
 
 </body>

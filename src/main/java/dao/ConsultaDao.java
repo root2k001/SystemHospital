@@ -126,7 +126,9 @@ public class ConsultaDao {
                     row.put("hora", rs.getString("hora"));
                     row.put("motivo", rs.getString("motivo"));
                     row.put("estado", rs.getString("estado"));
-                    row.put("metodoPago", rs.getString("metodo_pago"));
+                    String metodoPago = rs.getString("metodo_pago");
+                    row.put("metodoPago", metodoPago);
+                    row.put("estadoPago", estadoPagoDe(metodoPago));
                     row.put("tipoReserva", rs.getString("tipo_reserva"));
                     row.put("doctorNombre", rs.getString("doctor_nombre"));
                     row.put("especialidad", rs.getString("especialidad"));
@@ -151,6 +153,13 @@ public class ConsultaDao {
             ps.setInt(2, usuarioId);
             return ps.executeUpdate() > 0;
         }
+    }
+
+    public static String estadoPagoDe(String metodoPago) {
+        if ("inmediato".equalsIgnoreCase(metodoPago)) {
+            return "Pagado (simulado)";
+        }
+        return "Pendiente";
     }
 
     private static String emptyToNull(String value) {
