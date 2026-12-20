@@ -1,6 +1,6 @@
 # SystemHospital
 
-Portal de citas médicas familiares. Esta rama cubre la etapa 2: capa de servicio, fechas en hora de Perú, horarios ocupados reales, validación de reservas en el servidor y protección XSS.
+Portal de citas médicas familiares. Esta rama cubre la etapa 3: pruebas automáticas de reglas de citas, permisos, contraseñas y validación, más verificación en GitHub Actions.
 
 ## Requisitos
 
@@ -9,13 +9,13 @@ Portal de citas médicas familiares. Esta rama cubre la etapa 2: capa de servici
 - SQL Server 2019+ (o Docker)
 - Tomcat 10.1 o 11 (Jakarta Servlet 6)
 
-## Compilar
+## Compilar y probar
 
 ```bash
-mvn clean package
+mvn --batch-mode clean test package
 ```
 
-El WAR queda en `target/SystemHospital.war`.
+El WAR queda en `target/SystemHospital.war`. Las pruebas unitarias no necesitan SQL Server: aíslan servicios, filtros y utilidades con JUnit 5 y Mockito. GitHub Actions ejecuta el mismo comando en cada `push` y `pull_request`.
 
 ## Configuración
 
@@ -60,6 +60,13 @@ SQL Server en contenedor necesita al menos 2 GB de RAM.
 ## Despliegue manual en Tomcat
 
 Exporta las variables de entorno en el proceso de Tomcat (`setenv.sh` o equivalente), copia `target/SystemHospital.war` a `webapps/` y arranca Tomcat.
+
+## Etapa 3
+
+- JUnit 5 y Mockito cubren reglas de citas, permisos por usuario, BCrypt, escape XSS y validación de perfil.
+- Los servicios reciben DAO y reloj por constructor para poder probarlos sin SQL Server.
+- Un reloj fijo comprueba que, después de las 19:00 en `America/Lima`, la fecha de la cita no salta al día UTC siguiente.
+- `.github/workflows/ci.yml` ejecuta `mvn --batch-mode clean test package` con Java 17 (Temurin).
 
 ## Etapa 2
 

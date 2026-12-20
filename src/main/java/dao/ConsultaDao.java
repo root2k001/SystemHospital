@@ -15,7 +15,7 @@ import java.util.Map;
 
 public class ConsultaDao {
 
-    public static int registrarCita(Consulta consulta) throws SQLException {
+    public int registrarCita(Consulta consulta) throws SQLException {
         String sql = "INSERT INTO Consultas "
                 + "(paciente_id, doctor_id, fecha, hora, motivo, codigo_reserva, "
                 + " metodo_pago, estado, tipo_reserva) "
@@ -44,7 +44,7 @@ public class ConsultaDao {
         return -1;
     }
 
-    public static int obtenerOCrearPacienteTitular(Usuario usuario) throws SQLException {
+    public int obtenerOCrearPacienteTitular(Usuario usuario) throws SQLException {
         String sqlBuscar = "SELECT TOP 1 ID FROM Pacientes WHERE usuario_id = ? AND Parentesco = 'Titular'";
         try (Connection con = SqlServerConexion.conectar();
              PreparedStatement ps = con.prepareStatement(sqlBuscar)) {
@@ -87,7 +87,7 @@ public class ConsultaDao {
         return -1;
     }
 
-    public static boolean pacientePerteneceAUsuario(int pacienteId, int usuarioId) throws SQLException {
+    public boolean pacientePerteneceAUsuario(int pacienteId, int usuarioId) throws SQLException {
         String sql = "SELECT COUNT(*) FROM Pacientes WHERE ID = ? AND usuario_id = ?";
         try (Connection con = SqlServerConexion.conectar();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -99,7 +99,7 @@ public class ConsultaDao {
         }
     }
 
-    public static List<Map<String, Object>> listarPorUsuario(int usuarioId) throws SQLException {
+    public List<Map<String, Object>> listarPorUsuario(int usuarioId) throws SQLException {
         String sql = "SELECT c.ID, c.codigo_reserva, c.fecha, c.hora, c.motivo, "
                 + "c.estado, c.metodo_pago, c.tipo_reserva, "
                 + "d.nombre AS doctor_nombre, d.especialidad, "
@@ -142,7 +142,7 @@ public class ConsultaDao {
         return lista;
     }
 
-    public static boolean cancelarCita(String codigo, int usuarioId) throws SQLException {
+    public boolean cancelarCita(String codigo, int usuarioId) throws SQLException {
         String sql = "UPDATE c SET c.estado = 'Cancelada' "
                 + "FROM Consultas c "
                 + "INNER JOIN Pacientes p ON c.paciente_id = p.ID "

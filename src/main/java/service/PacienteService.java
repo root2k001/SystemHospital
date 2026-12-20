@@ -14,15 +14,25 @@ import java.util.Map;
  */
 public class PacienteService {
 
-    private final PacienteDao pacienteDao = new PacienteDao();
+    private final PacienteDao pacienteDao;
+    private final ConsultaDao consultaDao;
+
+    public PacienteService() {
+        this(new PacienteDao(), new ConsultaDao());
+    }
+
+    public PacienteService(PacienteDao pacienteDao, ConsultaDao consultaDao) {
+        this.pacienteDao = pacienteDao;
+        this.consultaDao = consultaDao;
+    }
 
     public List<Map<String, Object>> listar(int usuarioId) throws SQLException {
-        return PacienteDao.obtenerTodosLosPacientes(usuarioId);
+        return pacienteDao.obtenerTodosLosPacientes(usuarioId);
     }
 
     public Map<String, Object> stats(int usuarioId) throws SQLException {
-        List<Map<String, Object>> pacientes = PacienteDao.obtenerTodosLosPacientes(usuarioId);
-        List<Map<String, Object>> citas = ConsultaDao.listarPorUsuario(usuarioId);
+        List<Map<String, Object>> pacientes = pacienteDao.obtenerTodosLosPacientes(usuarioId);
+        List<Map<String, Object>> citas = consultaDao.listarPorUsuario(usuarioId);
         Map<String, Object> stats = new LinkedHashMap<>();
         stats.put("totalPacientes", pacientes.size());
         stats.put("totalCitas", citas.size());

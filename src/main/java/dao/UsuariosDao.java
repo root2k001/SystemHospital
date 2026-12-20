@@ -98,7 +98,7 @@ public class UsuariosDao {
         return false;
     }
 
-    public static boolean actualizarPerfil(int idUsuario, String altura, String peso, String tipoSangre, String correo)
+    public boolean actualizarPerfil(int idUsuario, String altura, String peso, String tipoSangre, String correo)
             throws SQLException {
         String sql = "UPDATE Usuarios SET Altura = ?, peso = ?, Tipo_de_sangre = ?, correo = ? WHERE ID = ?";
 
@@ -115,7 +115,7 @@ public class UsuariosDao {
         }
     }
 
-    public static boolean existeOtroUsuarioConCorreo(int idUsuario, String correo) throws SQLException {
+    public boolean existeOtroUsuarioConCorreo(int idUsuario, String correo) throws SQLException {
         String sql = "SELECT COUNT(*) FROM Usuarios WHERE Correo = ? AND ID != ?";
         try (Connection con = SqlServerConexion.conectar();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -130,7 +130,7 @@ public class UsuariosDao {
         return false;
     }
 
-    public static boolean actualizarFoto(int idUsuario, String fotoBase64) throws SQLException {
+    public boolean actualizarFoto(int idUsuario, String fotoBase64) throws SQLException {
         String sql = "UPDATE Usuarios SET foto_perfil = ? WHERE ID = ?";
         try (Connection con = SqlServerConexion.conectar();
              PreparedStatement ps = con.prepareStatement(sql)) {

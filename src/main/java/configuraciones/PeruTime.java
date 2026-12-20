@@ -1,5 +1,6 @@
 package configuraciones;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -24,7 +25,11 @@ public final class PeruTime {
     }
 
     public static ZonedDateTime now() {
-        return ZonedDateTime.now(ZONE);
+        return now(Clock.system(ZONE));
+    }
+
+    public static ZonedDateTime now(Clock clock) {
+        return ZonedDateTime.now(clock).withZoneSameInstant(ZONE);
     }
 
     public static LocalDate today() {

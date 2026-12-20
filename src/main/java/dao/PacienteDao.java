@@ -85,7 +85,7 @@ public class PacienteDao {
         }
     }
 
-    public static List<Map<String, Object>> obtenerTodosLosPacientes(int idUsuario) throws SQLException {
+    public List<Map<String, Object>> obtenerTodosLosPacientes(int idUsuario) throws SQLException {
         List<Map<String, Object>> listaPacientes = new ArrayList<>();
         String sql = "SELECT ID, Nombre, FechaNacimiento, Genero, Telefono, Direccion, Motivo_consulta, "
                 + "Parentesco, DNI, ApellidoPat, ApellidoMat, Correo FROM Pacientes WHERE usuario_id = ?";
