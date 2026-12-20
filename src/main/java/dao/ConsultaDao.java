@@ -83,8 +83,36 @@ public class ConsultaDao {
                     return rs.getInt(1);
                 }
             }
+        } catch (SQLException e) {
+            if (esViolacionUnicidad(e)) {
+                int existente = buscarPacientePorDni(usuario);
+                if (existente > 0) {
+                    return existente;
+                }
+            }
+            throw e;
         }
         return -1;
+    }
+
+    private int buscarPacientePorDni(Usuario usuario) throws SQLException {
+        String sql = "SELECT TOP 1 ID FROM Pacientes WHERE usuario_id = ? AND DNI = ?";
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, usuario.getId());
+            ps.setString(2, usuario.getDni() != null ? usuario.getDni() : "");
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        }
+        return -1;
+    }
+
+    private static boolean esViolacionUnicidad(SQLException e) {
+        int code = e.getErrorCode();
+        return code == 2601 || code == 2627;
     }
 
     public boolean pacientePerteneceAUsuario(int pacienteId, int usuarioId) throws SQLException {

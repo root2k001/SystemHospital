@@ -21,6 +21,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class PacienteServiceTest {
 
+    private static final String DNI_TITULAR = "40111222";
+
     @Mock
     private PacienteDao pacienteDao;
     @Mock
@@ -36,21 +38,66 @@ class PacienteServiceTest {
     @Test
     void registrarPropagaFalloDeBaseEnLugarDeInformarExito() throws Exception {
         Paciente paciente = paciente();
+        when(pacienteDao.existeDni("40555666")).thenReturn(false);
         when(pacienteDao.existePaciente("40555666", 7)).thenReturn(false);
         doThrow(new SQLException("insert failed")).when(pacienteDao).agregarPaciente(paciente);
 
-        SQLException error = assertThrows(SQLException.class, () -> service.registrar(paciente));
+        SQLException error = assertThrows(SQLException.class,
+                () -> service.registrar(paciente, DNI_TITULAR));
         assertEquals("insert failed", error.getMessage());
     }
 
     @Test
-    void registrarRechazaDuplicadoSinInsertar() throws Exception {
+    void registrarRechazaDniQueYaExisteEnPacientes() throws Exception {
         Paciente paciente = paciente();
-        when(pacienteDao.existePaciente("40555666", 7)).thenReturn(true);
+        when(pacienteDao.existeDni("40555666")).thenReturn(true);
 
-        BusinessException error = assertThrows(BusinessException.class, () -> service.registrar(paciente));
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.registrar(paciente, DNI_TITULAR));
         assertEquals(409, error.getHttpStatus());
+        assertEquals("Ya existe un paciente registrado con ese DNI.", error.getMessage());
         verify(pacienteDao, never()).agregarPaciente(paciente);
+    }
+
+    @Test
+    void registrarRechazaDniDelTitularDeLaCuenta() throws Exception {
+        Paciente paciente = paciente();
+        paciente.setDni(DNI_TITULAR);
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.registrar(paciente, DNI_TITULAR));
+        assertEquals(409, error.getHttpStatus());
+        assertEquals("El DNI del familiar no puede ser el mismo que el del titular de la cuenta.",
+                error.getMessage());
+        verify(pacienteDao, never()).existeDni(DNI_TITULAR);
+        verify(pacienteDao, never()).agregarPaciente(paciente);
+    }
+
+    @Test
+    void registrarTraduceViolacionUnicaAConflicto409() throws Exception {
+        Paciente paciente = paciente();
+        when(pacienteDao.existeDni("40555666")).thenReturn(false);
+        when(pacienteDao.existePaciente("40555666", 7)).thenReturn(false);
+        doThrow(new SQLException(
+                "Violation of UNIQUE KEY constraint 'UQ_Pacientes_DNI'.",
+                "23000",
+                2627)).when(pacienteDao).agregarPaciente(paciente);
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.registrar(paciente, DNI_TITULAR));
+        assertEquals(409, error.getHttpStatus());
+        assertEquals("Ya existe un paciente registrado con ese DNI.", error.getMessage());
+    }
+
+    @Test
+    void registrarAceptaDniNuevoDistintoDelTitular() throws Exception {
+        Paciente paciente = paciente();
+        when(pacienteDao.existeDni("40555666")).thenReturn(false);
+        when(pacienteDao.existePaciente("40555666", 7)).thenReturn(false);
+
+        service.registrar(paciente, DNI_TITULAR);
+
+        verify(pacienteDao).agregarPaciente(paciente);
     }
 
     @Test

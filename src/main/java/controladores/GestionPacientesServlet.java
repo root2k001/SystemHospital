@@ -168,7 +168,7 @@ public class GestionPacientesServlet extends HttpServlet {
                     required(datosJson, "direccion"),
                     required(datosJson, "consulta"),
                     sesionUsuario.getId());
-            pacienteService.registrar(paciente);
+            pacienteService.registrar(paciente, sesionUsuario.getDni());
             jsonResponse.addProperty("estado", true);
             jsonResponse.addProperty("mensaje", "Paciente registrado con éxito.");
         } catch (BusinessException e) {

@@ -39,11 +39,36 @@ public class PacienteService {
         return stats;
     }
 
-    public void registrar(Paciente paciente) throws SQLException, BusinessException {
-        if (pacienteDao.existePaciente(paciente.getDni(), paciente.getusuarioId())) {
-            throw new BusinessException(409, "Ya existe un paciente con esos datos.");
+    public void registrar(Paciente paciente, String dniTitular) throws SQLException, BusinessException {
+        String dni = paciente.getDni() == null ? "" : paciente.getDni().trim();
+        paciente.setDni(dni);
+
+        String dniTitularNorm = dniTitular == null ? "" : dniTitular.trim();
+        if (!dniTitularNorm.isEmpty() && dniTitularNorm.equals(dni)) {
+            throw new BusinessException(409,
+                    "El DNI del familiar no puede ser el mismo que el del titular de la cuenta.");
         }
-        pacienteDao.agregarPaciente(paciente);
+        if (pacienteDao.existeDni(dni) || pacienteDao.existePaciente(dni, paciente.getusuarioId())) {
+            throw new BusinessException(409, "Ya existe un paciente registrado con ese DNI.");
+        }
+        try {
+            pacienteDao.agregarPaciente(paciente);
+        } catch (SQLException e) {
+            if (esViolacionUnicidad(e)) {
+                throw new BusinessException(409, "Ya existe un paciente registrado con ese DNI.");
+            }
+            throw e;
+        }
+    }
+
+    private boolean esViolacionUnicidad(SQLException e) {
+        int code = e.getErrorCode();
+        if (code == 2601 || code == 2627) {
+            return true;
+        }
+        String message = e.getMessage();
+        return message != null && (message.contains("UQ_Pacientes_DNI")
+                || message.contains("UQ_Pacientes_usuario_DNI"));
     }
 
     public void editar(Paciente paciente, int usuarioId) throws SQLException, BusinessException {

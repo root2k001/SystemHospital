@@ -140,13 +140,18 @@ document.addEventListener('DOMContentLoaded', function () {
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify(parametros)
 		})
-		.then(function (response) { return response.json(); })
-		.then(function (data) {
+		.then(function (response) {
+			return response.json().then(function (data) {
+				return { ok: response.ok, data: data };
+			});
+		})
+		.then(function (result) {
+			var data = result.data || {};
 			if (data.estado) {
 				showToast('success', 'Operaci\u00f3n Exitosa', data.mensaje);
 				if (onSuccess) onSuccess();
 			} else {
-				showToast('error', 'Error en la Operaci\u00f3n', data.mensaje);
+				showToast('error', 'Error en la Operaci\u00f3n', data.mensaje || 'No se pudo completar la operaci\u00f3n.');
 			}
 		})
 		.catch(function (error) {
@@ -318,15 +323,21 @@ document.addEventListener('DOMContentLoaded', function () {
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(datos)
 			})
-			.then(function (response) { return response.json(); })
-			.then(function (data) {
+			.then(function (response) {
+				return response.json().then(function (data) {
+					return { ok: response.ok, status: response.status, data: data };
+				});
+			})
+			.then(function (result) {
+				var data = result.data || {};
 				if (data.estado) {
 					showToast('success', 'Registro Exitoso', data.mensaje);
 					formularioReg.style.display = 'none';
 					cargarPacientes();
-				} else {
-					showToast('error', 'Error de Registro', data.mensaje);
+					return;
 				}
+				var mensaje = data.mensaje || 'No se pudo registrar el paciente.';
+				showToast('error', result.status === 409 ? 'DNI duplicado' : 'Error de Registro', mensaje);
 			})
 			.catch(function (error) {
 				console.error("Error en fetch:", error);

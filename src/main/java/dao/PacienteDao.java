@@ -148,6 +148,21 @@ public class PacienteDao {
         return false;
     }
 
+    /**
+     * True when any patient row already uses this DNI, regardless of account.
+     */
+    public boolean existeDni(String dni) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM Pacientes WHERE DNI = ?";
+
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, dni);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
+        }
+    }
+
     private static String emptyToNull(String value) {
         if (value == null || value.isBlank()) {
             return null;
