@@ -13,7 +13,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hospira Premium | Panel Clínico</title>
+    <title>LuMet | Panel Clínico</title>
     <link rel="stylesheet" href="css/globals.css">
     <link rel="stylesheet" href="css/estilosGestionPac.css">
     <link rel="stylesheet" href="css/shared.css">

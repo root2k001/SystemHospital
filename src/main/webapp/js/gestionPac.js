@@ -35,7 +35,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!toast) return;
 
-        toast.className = 'hospira-toast ' + type + ' active';
+        toast.className = 'lumet-toast ' + type + ' active';
         toastTitle.innerText = title;
         toastMsg.innerText = message;
 

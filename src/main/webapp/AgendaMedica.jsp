@@ -17,7 +17,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hospira Premium | Agenda Médica</title>
+    <title>LuMet | Agenda Médica</title>
     <link rel="stylesheet" href="css/globals.css">
     <link rel="stylesheet" href="css/estilosGestionPac.css">
     <link rel="stylesheet" href="css/shared.css">
@@ -27,7 +27,7 @@
 <body class="agenda-medica-body">
     <header class="agenda-header">
         <div>
-            <p class="agenda-kicker">Hospira Premium</p>
+            <p class="agenda-kicker">LuMet</p>
             <h1>Agenda médica</h1>
             <p>Dr. <%= HtmlEscape.html(usuario.getNombre()) %> <%= HtmlEscape.html(usuario.getApellido()) %></p>
         </div>
