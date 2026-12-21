@@ -15,7 +15,8 @@ public class Paciente {
     String telefono;
     String direccion;
     String consulta;
-     int usuarioId; 
+     int usuarioId;
+     boolean activo = true; 
     
      public Paciente() {
  		super();
@@ -143,6 +144,14 @@ public class Paciente {
 	}
 	public void setusuarioId(int usuarioId) {
 		this.usuarioId = usuarioId;
+	}
+
+	public boolean isActivo() {
+		return activo;
+	}
+
+	public void setActivo(boolean activo) {
+		this.activo = activo;
 	}
 
 	

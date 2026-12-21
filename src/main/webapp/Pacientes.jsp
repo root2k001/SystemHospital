@@ -203,8 +203,11 @@
 
             var tdAcc = document.createElement('td');
             tdAcc.appendChild(botonPaciente('btn-tbl btn-tbl-edit btn-accion-pacienes btn-editar', dni, 'Editar'));
-            tdAcc.appendChild(document.createTextNode(' '));
-            tdAcc.appendChild(botonPaciente('btn-tbl btn-tbl-del btn-accion-pacienes btn-eliminar', dni, 'Eliminar'));
+            var parentesco = (p.Parentesco||p.parentesco||'').toLowerCase();
+            if (parentesco !== 'titular') {
+                tdAcc.appendChild(document.createTextNode(' '));
+                tdAcc.appendChild(botonPaciente('btn-tbl btn-tbl-del btn-accion-pacienes btn-eliminar', dni, 'Archivar'));
+            }
             tr.appendChild(tdAcc);
             tbody.appendChild(tr);
         });

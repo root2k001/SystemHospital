@@ -30,6 +30,7 @@ var STATE = {
     fechaSeleccionada: null,
     horaSeleccionada: null,
     metodoPago: null,
+    motivo: '',
     codigoReserva: null,
     subtotal: null,
     igv: null,
@@ -708,12 +709,30 @@ function renderConfirmation() {
     if (priceDetail) priceDetail.textContent = 'Consulta S/. ' + precio.toFixed(2) + ' + IGV S/. ' + igv.toFixed(2);
 }
 
+function motivoConsultaValido() {
+    var campo = document.getElementById('motivo-consulta');
+    var motivo = campo ? campo.value.trim() : (STATE.motivo || '');
+    STATE.motivo = motivo;
+    if (!motivo) {
+        showWizardNotify('\u26A0\uFE0F', 'Motivo requerido', 'El motivo de consulta es obligatorio.');
+        if (campo) campo.focus();
+        return false;
+    }
+    if (motivo.length > 250) {
+        showWizardNotify('\u26A0\uFE0F', 'Motivo demasiado largo', 'El motivo de consulta no puede superar los 250 caracteres.');
+        return false;
+    }
+    return true;
+}
+
 function pagarAhora() {
+    if (!motivoConsultaValido()) return;
     STATE.metodoPago = 'inmediato';
     processReservation();
 }
 
 function pagarDia() {
+    if (!motivoConsultaValido()) return;
     STATE.metodoPago = 'presencial';
     processReservation();
 }
@@ -733,7 +752,7 @@ function processReservation() {
         doctorId:      doc ? doc.id         : 0,
         fecha:         dateStr,
         hora:          STATE.horaSeleccionada || '',
-        motivo:        'Consulta m\u00E9dica - ' + (STATE.especialidadSeleccionada || ''),
+        motivo:        STATE.motivo || '',
         metodoPago:    STATE.metodoPago    || 'presencial',
         pacienteId:    STATE.pacienteSeleccionado ? (STATE.pacienteSeleccionado.id || 0) : 0
     };

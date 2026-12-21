@@ -36,9 +36,41 @@ BEGIN
         peso             DECIMAL(6,2)      NULL,
         Tipo_de_Sangre   NVARCHAR(5)       NULL,
         foto_perfil      NVARCHAR(MAX)     NULL,
+        rol              NVARCHAR(20)      NOT NULL CONSTRAINT DF_Usuarios_rol DEFAULT (N'titular'),
+        doctor_id        INT               NULL,
         CONSTRAINT UQ_Usuarios_correo UNIQUE (correo),
-        CONSTRAINT UQ_Usuarios_DNI UNIQUE (DNI)
+        CONSTRAINT UQ_Usuarios_DNI UNIQUE (DNI),
+        CONSTRAINT CK_Usuarios_rol CHECK (rol IN (N'titular', N'medico')),
+        CONSTRAINT CK_Usuarios_rol_doctor CHECK (
+            (rol = N'titular' AND doctor_id IS NULL)
+            OR (rol = N'medico' AND doctor_id IS NOT NULL)
+        )
     );
+END
+GO
+
+IF OBJECT_ID(N'dbo.Usuarios', N'U') IS NOT NULL
+   AND COL_LENGTH(N'dbo.Usuarios', N'rol') IS NULL
+BEGIN
+    ALTER TABLE dbo.Usuarios ADD rol NVARCHAR(20) NOT NULL
+        CONSTRAINT DF_Usuarios_rol DEFAULT (N'titular');
+END
+GO
+
+IF OBJECT_ID(N'dbo.Usuarios', N'U') IS NOT NULL
+   AND COL_LENGTH(N'dbo.Usuarios', N'doctor_id') IS NULL
+BEGIN
+    ALTER TABLE dbo.Usuarios ADD doctor_id INT NULL;
+END
+GO
+
+IF OBJECT_ID(N'dbo.Usuarios', N'U') IS NOT NULL
+   AND NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints
+        WHERE name = N'CK_Usuarios_rol' AND parent_object_id = OBJECT_ID(N'dbo.Usuarios')
+   )
+BEGIN
+    ALTER TABLE dbo.Usuarios ADD CONSTRAINT CK_Usuarios_rol CHECK (rol IN (N'titular', N'medico'));
 END
 GO
 
@@ -58,10 +90,19 @@ BEGIN
         Direccion        NVARCHAR(200)     NULL,
         Motivo_consulta  NVARCHAR(250)     NULL,
         usuario_id       INT               NOT NULL,
+        activo           BIT               NOT NULL CONSTRAINT DF_Pacientes_activo DEFAULT (1),
         CONSTRAINT FK_Pacientes_Usuarios FOREIGN KEY (usuario_id) REFERENCES dbo.Usuarios (ID),
         CONSTRAINT UQ_Pacientes_usuario_DNI UNIQUE (usuario_id, DNI),
         CONSTRAINT UQ_Pacientes_DNI UNIQUE (DNI)
     );
+END
+GO
+
+IF OBJECT_ID(N'dbo.Pacientes', N'U') IS NOT NULL
+   AND COL_LENGTH(N'dbo.Pacientes', N'activo') IS NULL
+BEGIN
+    ALTER TABLE dbo.Pacientes ADD activo BIT NOT NULL
+        CONSTRAINT DF_Pacientes_activo DEFAULT (1);
 END
 GO
 
@@ -103,6 +144,31 @@ BEGIN
 END
 GO
 
+IF OBJECT_ID(N'dbo.Usuarios', N'U') IS NOT NULL
+   AND OBJECT_ID(N'dbo.Doctores', N'U') IS NOT NULL
+   AND NOT EXISTS (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name = N'FK_Usuarios_Doctores' AND parent_object_id = OBJECT_ID(N'dbo.Usuarios')
+   )
+BEGIN
+    ALTER TABLE dbo.Usuarios
+        ADD CONSTRAINT FK_Usuarios_Doctores FOREIGN KEY (doctor_id) REFERENCES dbo.Doctores (ID);
+END
+GO
+
+IF OBJECT_ID(N'dbo.Usuarios', N'U') IS NOT NULL
+   AND NOT EXISTS (
+        SELECT 1 FROM sys.check_constraints
+        WHERE name = N'CK_Usuarios_rol_doctor' AND parent_object_id = OBJECT_ID(N'dbo.Usuarios')
+   )
+BEGIN
+    ALTER TABLE dbo.Usuarios ADD CONSTRAINT CK_Usuarios_rol_doctor CHECK (
+        (rol = N'titular' AND doctor_id IS NULL)
+        OR (rol = N'medico' AND doctor_id IS NOT NULL)
+    );
+END
+GO
+
 IF OBJECT_ID(N'dbo.Horarios', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Horarios (
@@ -139,6 +205,25 @@ BEGIN
 END
 GO
 
+-- Preserve appointment history: drop any ON DELETE CASCADE from Consultas.paciente_id.
+DECLARE @fkPaciente SYSNAME;
+SELECT @fkPaciente = fk.name
+FROM sys.foreign_keys fk
+INNER JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id
+INNER JOIN sys.columns c ON c.object_id = fkc.parent_object_id AND c.column_id = fkc.parent_column_id
+WHERE fk.parent_object_id = OBJECT_ID(N'dbo.Consultas')
+  AND c.name = N'paciente_id'
+  AND fk.delete_referential_action = 1;
+
+IF @fkPaciente IS NOT NULL
+BEGIN
+    DECLARE @dropFk NVARCHAR(400) = N'ALTER TABLE dbo.Consultas DROP CONSTRAINT ' + QUOTENAME(@fkPaciente);
+    EXEC (@dropFk);
+    ALTER TABLE dbo.Consultas
+        ADD CONSTRAINT FK_Consultas_Pacientes FOREIGN KEY (paciente_id) REFERENCES dbo.Pacientes (ID);
+END
+GO
+
 IF NOT EXISTS (
     SELECT 1
     FROM sys.indexes
@@ -149,6 +234,38 @@ BEGIN
     CREATE UNIQUE INDEX UX_Consultas_DoctorFechaHora_Activas
         ON dbo.Consultas (doctor_id, fecha, hora)
         WHERE estado <> N'Cancelada';
+END
+GO
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.indexes
+    WHERE name = N'UX_Consultas_PacienteFechaHora_Activas'
+      AND object_id = OBJECT_ID(N'dbo.Consultas')
+)
+BEGIN
+    CREATE UNIQUE INDEX UX_Consultas_PacienteFechaHora_Activas
+        ON dbo.Consultas (paciente_id, fecha, hora)
+        WHERE estado <> N'Cancelada';
+END
+GO
+
+IF OBJECT_ID(N'dbo.Resenas', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Resenas (
+        id              INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        consulta_id     INT               NOT NULL,
+        paciente_id     INT               NOT NULL,
+        doctor_id       INT               NOT NULL,
+        puntuacion      INT               NOT NULL,
+        comentario      NVARCHAR(500)     NULL,
+        fecha_creacion  DATETIME2         NOT NULL CONSTRAINT DF_Resenas_fecha DEFAULT (SYSDATETIME()),
+        CONSTRAINT UQ_Resenas_consulta UNIQUE (consulta_id),
+        CONSTRAINT FK_Resenas_Consultas FOREIGN KEY (consulta_id) REFERENCES dbo.Consultas (ID),
+        CONSTRAINT FK_Resenas_Pacientes FOREIGN KEY (paciente_id) REFERENCES dbo.Pacientes (ID),
+        CONSTRAINT FK_Resenas_Doctores FOREIGN KEY (doctor_id) REFERENCES dbo.Doctores (ID),
+        CONSTRAINT CK_Resenas_puntuacion CHECK (puntuacion BETWEEN 1 AND 5)
+    );
 END
 GO
 
@@ -190,5 +307,31 @@ BEGIN
     CROSS JOIN @dias dias
     CROSS JOIN @horas horas
     WHERE d.activo = 1;
+END
+GO
+
+-- Demo doctor login for local/Docker testing. Password is documented in README.md.
+IF NOT EXISTS (SELECT 1 FROM dbo.Usuarios WHERE correo = N'medico.demo@exampleclinic.test')
+BEGIN
+    DECLARE @elenaId INT = (
+        SELECT TOP 1 ID FROM dbo.Doctores
+        WHERE correo = N'elena.vargas@exampleclinic.test'
+        ORDER BY ID
+    );
+    IF @elenaId IS NOT NULL
+    BEGIN
+        INSERT INTO dbo.Usuarios (nombre, apellido, correo, contrasena, DNI, FechaNacimiento, genero, rol, doctor_id)
+        VALUES (
+            N'Elena',
+            N'Vargas',
+            N'medico.demo@exampleclinic.test',
+            N'$2a$12$7ApSvTjvcyn6gHs2jlrj/Oiff.lTLlQCw99u16Nw0lxljzG7ZJaBC',
+            N'70000001',
+            '1984-03-12',
+            N'Femenino',
+            N'medico',
+            @elenaId
+        );
+    END
 END
 GO

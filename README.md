@@ -1,6 +1,6 @@
 # SystemHospital
 
-Portal de citas médicas familiares. Esta rama cubre la etapa 3: pruebas automáticas de reglas de citas, permisos, contraseñas y validación, más verificación en GitHub Actions.
+Portal de citas médicas familiares. Esta rama cubre la etapa 4: acceso de médicos, reseñas, motivo de consulta obligatorio y cierre de las validaciones prioritarias.
 
 ## Requisitos
 
@@ -43,7 +43,20 @@ ALTER ROLE db_datareader ADD MEMBER hospital_app;
 ALTER ROLE db_datawriter ADD MEMBER hospital_app;
 ```
 
-El esquema incluye datos ficticios de médicos y horarios. No hay usuarios precargados: regístrate desde la aplicación.
+El esquema incluye datos ficticios de médicos y horarios. El login de aplicación `hospital_app` sigue siendo de mínimo privilegio (`db_datareader` + `db_datawriter`).
+
+### Credencial demo de médico (solo pruebas locales)
+
+Para probar el flujo de médico en Docker o en un SQL Server local:
+
+| Campo | Valor |
+| --- | --- |
+| Correo | `medico.demo@exampleclinic.test` |
+| Contraseña | `MedicoDemo123` |
+| Rol | `medico` |
+| Médico vinculado | Elena Vargas (Medicina General) |
+
+Esta cuenta es ficticia y solo sirve para desarrollo. No la uses en un entorno real. Los titulares se registran desde la aplicación.
 
 ## Docker
 
@@ -57,9 +70,29 @@ La aplicación queda en [http://localhost:8080](http://localhost:8080). SQL Serv
 
 SQL Server en contenedor necesita al menos 2 GB de RAM.
 
+Si ya tenías un volumen de SQL Server de una etapa anterior, `db-init` vuelve a aplicar `db/schema.sql` y agrega las columnas, la tabla `Resenas` y la cuenta demo del médico.
+
 ## Despliegue manual en Tomcat
 
 Exporta las variables de entorno en el proceso de Tomcat (`setenv.sh` o equivalente), copia `target/SystemHospital.war` a `webapps/` y arranca Tomcat.
+
+## Etapa 4
+
+- Roles en `Usuarios`: `titular` y `medico`, con `doctor_id` para vincular la cuenta médica.
+- Tras el login, el médico entra a `AgendaMedica.jsp` y el titular sigue al portal de pacientes.
+- `AutenticacionFilter` separa páginas y servlets: el médico no reserva ni califica; el titular no abre la agenda médica.
+- El médico solo ve y completa sus propias citas `Reservada`. No puede completar citas ajenas ni canceladas.
+- El titular califica una cita `Completada` (1 a 5 estrellas y comentario opcional). Hay una reseña por cita y `Doctores.rating` se recalcula solo.
+- El motivo de consulta es obligatorio al agendar, en servidor y en el formulario.
+- Validación de registro de usuario y de pacientes/familiares en servidor (DNI de 8 dígitos, correo, teléfono, fecha no futura y longitudes).
+- Correo duplicado al registrar usuario responde HTTP 409.
+- Quitar pacientes archiva el registro (`Pacientes.activo = 0`) y conserva `Consultas`. No se puede archivar al titular. Si se vuelve a registrar el mismo DNI archivado, se reactiva y se revincula el historial.
+- Un paciente no puede tener dos citas activas a la misma fecha y hora; el mensaje indica la hora y el médico de la cita existente.
+- `Consultas.paciente_id` ya no usa `ON DELETE CASCADE`.
+
+## Fuera de alcance (versión 2)
+
+- Panel de administración para gestionar horarios de médicos y notificaciones reales por correo (SendGrid/Mailgun) quedan para la versión 2, fuera del plan de 5 etapas.
 
 ## Etapa 3
 
@@ -68,22 +101,6 @@ Exporta las variables de entorno en el proceso de Tomcat (`setenv.sh` o equivale
 - Un reloj fijo comprueba que, después de las 19:00 en `America/Lima`, la fecha de la cita no salta al día UTC siguiente.
 - `.github/workflows/ci.yml` ejecuta `mvn --batch-mode clean test package` con Java 17 (Temurin).
 - Validación de unicidad de DNI al registrar pacientes (responde HTTP 409 con mensaje claro si el DNI ya existe en `Pacientes` o coincide con el DNI del usuario titular) y `.gitattributes` para forzar saltos de línea LF en scripts `.sh`.
-
-## Etapa 4 (plan actualizado)
-
-- **Acceso de médicos**: vista para que el médico consulte su agenda y marque citas como `Completada`.
-- **Motivo de consulta obligatorio**: exigir el campo `motivo de consulta` al agendar una cita.
-- **Reseñas y calificación de médicos**: nueva tabla de reseñas (`paciente_id`, `doctor_id`, `consulta_id`, puntuación de 1 a 5 y comentario opcional), vinculada a una cita `Completada` para que el paciente solo pueda calificar después de atendida la consulta, recalculando automáticamente la columna `Doctores.rating`.
-- **Cierre de las 5 brechas de validación prioritarias**:
-  - Validación en servidor al registrar usuario titular (campos obligatorios, formato de DNI, formato de correo, fecha de nacimiento no futura y longitudes máximas).
-  - Correo duplicado en registro de usuario devolviendo HTTP 409 con mensaje claro en lugar de error 500.
-  - Validación en servidor al registrar o editar paciente/familiar (formato de DNI, correo, teléfono, fecha de nacimiento y longitudes máximas).
-  - Quitar `ON DELETE CASCADE` en la relación `Pacientes`–`Consultas`: al eliminar un paciente, archivar su historial de citas en lugar de borrarlo, y volver a vincular ese historial archivado si se vuelve a registrar el mismo DNI.
-  - Impedir que un mismo paciente reserve con dos médicos distintos en la misma fecha y hora, mostrando una alerta con la hora y el médico de la cita ya existente.
-
-## Fuera de alcance (versión 2)
-
-- Panel de administración para gestionar horarios de médicos y notificaciones reales por correo (SendGrid/Mailgun) quedan para la versión 2, fuera del plan de 5 etapas.
 
 ## Etapa 2
 

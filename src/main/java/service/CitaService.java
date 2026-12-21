@@ -79,9 +79,7 @@ public class CitaService {
         String metodoPago = normalize(request.metodoPago);
         String fechaRaw = request.fecha == null ? "" : request.fecha.trim();
         String horaRaw = request.hora == null ? "" : request.hora.trim();
-        String motivo = request.motivo == null || request.motivo.isBlank()
-                ? "Consulta médica"
-                : request.motivo.trim();
+        String motivo = request.motivo == null ? "" : request.motivo.trim();
 
         if (!TIPOS_RESERVA.contains(tipoReserva)) {
             throw new BusinessException(400, "El tipo de reserva no es válido.");
@@ -91,6 +89,9 @@ public class CitaService {
         }
         if (request.doctorId <= 0 || fechaRaw.isEmpty() || horaRaw.isEmpty()) {
             throw new BusinessException(400, "Faltan datos obligatorios: doctorId, fecha, hora.");
+        }
+        if (motivo.isEmpty()) {
+            throw new BusinessException(400, "El motivo de consulta es obligatorio.");
         }
         if (motivo.length() > MOTIVO_MAX) {
             throw new BusinessException(400, "El motivo de consulta es demasiado largo.");
@@ -117,11 +118,21 @@ public class CitaService {
             throw new BusinessException(400, "El horario seleccionado no pertenece a la agenda activa del médico.");
         }
 
+        int pacienteId = resolverPaciente(usuario, tipoReserva, request.pacienteId);
+
+        Map<String, Object> citaExistente = consultaDao.buscarCitaActivaPaciente(
+                pacienteId, fecha.toString(), horaRaw);
+        if (citaExistente != null && citaExistente.get("hora") != null) {
+            String horaExistente = String.valueOf(citaExistente.get("hora"));
+            String doctorExistente = String.valueOf(citaExistente.get("doctorNombre"));
+            throw new BusinessException(409,
+                    "Este paciente ya tiene una cita programada a las " + horaExistente
+                            + " con el Dr. " + doctorExistente + ".");
+        }
+
         if (doctorDao.estaOcupado(doctor.getId(), fecha.toString(), horaRaw)) {
             throw new BusinessException(409, "El horario seleccionado ya no está disponible. Por favor elige otro.");
         }
-
-        int pacienteId = resolverPaciente(usuario, tipoReserva, request.pacienteId);
 
         BigDecimal subtotal = doctorDao.obtenerPrecioActivo(doctor.getId());
         if (subtotal == null) {
@@ -191,6 +202,11 @@ public class CitaService {
                     consulta.setCodigoReserva(generarCodigo());
                     continue;
                 }
+                if (esViolacionUnicidad(e) && esPacienteDuplicado(e)) {
+                    throw new BusinessException(409,
+                            "Este paciente ya tiene una cita programada a las " + consulta.getHora()
+                                    + " con otro médico.");
+                }
                 if (esViolacionUnicidad(e)) {
                     throw new BusinessException(409,
                             "El horario seleccionado ya no está disponible. Por favor elige otro.");
@@ -209,6 +225,11 @@ public class CitaService {
     private boolean esCodigoDuplicado(SQLException e) {
         String message = e.getMessage();
         return message != null && message.contains("UQ_Consultas_codigo_reserva");
+    }
+
+    private boolean esPacienteDuplicado(SQLException e) {
+        String message = e.getMessage();
+        return message != null && message.contains("UX_Consultas_PacienteFechaHora_Activas");
     }
 
     private String generarCodigo() {

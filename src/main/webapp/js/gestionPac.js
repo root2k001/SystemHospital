@@ -120,7 +120,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 fila.appendChild(celdaTexto(paciente.motivo || ''));
                 var acciones = document.createElement('td');
                 acciones.appendChild(botonAccion('btn-accion-pacienes btn-editar', dni, 'editar'));
-                acciones.appendChild(botonAccion('btn-accion-pacienes btn-eliminar', dni, 'eliminar'));
+                if ((paciente.parentesco || '').toLowerCase() !== 'titular') {
+                  acciones.appendChild(botonAccion('btn-accion-pacienes btn-eliminar', dni, 'archivar'));
+                }
                 fila.appendChild(acciones);
                 tbodyPacientes.appendChild(fila);
               });

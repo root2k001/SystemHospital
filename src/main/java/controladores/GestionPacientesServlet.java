@@ -133,9 +133,9 @@ public class GestionPacientesServlet extends HttpServlet {
             throws IOException {
         JsonObject json = new JsonObject();
         try {
-            pacienteService.eliminar(required(jsonObject, "DNI"), sesionUsuario.getId());
+            pacienteService.eliminar(required(jsonObject, "DNI"), sesionUsuario.getId(), sesionUsuario.getDni());
             json.addProperty("estado", true);
-            json.addProperty("mensaje", "Paciente eliminado correctamente.");
+            json.addProperty("mensaje", "Paciente archivado. El historial de citas se conserva.");
         } catch (BusinessException e) {
             json.addProperty("estado", false);
             json.addProperty("mensaje", e.getMessage());

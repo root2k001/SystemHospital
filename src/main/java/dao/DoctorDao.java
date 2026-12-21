@@ -174,6 +174,19 @@ public class DoctorDao {
         }
     }
 
+    public void recalcularRating(int doctorId) throws SQLException {
+        String sql = "UPDATE Doctores SET rating = ("
+                + "SELECT ROUND(AVG(CAST(puntuacion AS DECIMAL(5,2))), 2) "
+                + "FROM Resenas WHERE doctor_id = ?"
+                + ") WHERE ID = ?";
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, doctorId);
+            ps.setInt(2, doctorId);
+            ps.executeUpdate();
+        }
+    }
+
     public List<String> listarHorasOcupadas(int doctorId, String fecha) throws SQLException {
         List<String> horas = new ArrayList<>();
         String sql = "SELECT hora FROM Consultas "

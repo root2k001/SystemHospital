@@ -10,6 +10,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -22,6 +25,7 @@ import static org.mockito.Mockito.when;
 class PacienteServiceTest {
 
     private static final String DNI_TITULAR = "40111222";
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-21T15:00:00Z"), ZoneOffset.UTC);
 
     @Mock
     private PacienteDao pacienteDao;
@@ -32,14 +36,13 @@ class PacienteServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PacienteService(pacienteDao, consultaDao);
+        service = new PacienteService(pacienteDao, consultaDao, CLOCK);
     }
 
     @Test
     void registrarPropagaFalloDeBaseEnLugarDeInformarExito() throws Exception {
         Paciente paciente = paciente();
-        when(pacienteDao.existeDni("40555666")).thenReturn(false);
-        when(pacienteDao.existePaciente("40555666", 7)).thenReturn(false);
+        when(pacienteDao.buscarPorDni("40555666")).thenReturn(null);
         doThrow(new SQLException("insert failed")).when(pacienteDao).agregarPaciente(paciente);
 
         SQLException error = assertThrows(SQLException.class,
@@ -50,7 +53,9 @@ class PacienteServiceTest {
     @Test
     void registrarRechazaDniQueYaExisteEnPacientes() throws Exception {
         Paciente paciente = paciente();
-        when(pacienteDao.existeDni("40555666")).thenReturn(true);
+        Paciente activo = paciente();
+        activo.setActivo(true);
+        when(pacienteDao.buscarPorDni("40555666")).thenReturn(activo);
 
         BusinessException error = assertThrows(BusinessException.class,
                 () -> service.registrar(paciente, DNI_TITULAR));
@@ -69,15 +74,14 @@ class PacienteServiceTest {
         assertEquals(409, error.getHttpStatus());
         assertEquals("El DNI del familiar no puede ser el mismo que el del titular de la cuenta.",
                 error.getMessage());
-        verify(pacienteDao, never()).existeDni(DNI_TITULAR);
+        verify(pacienteDao, never()).buscarPorDni(DNI_TITULAR);
         verify(pacienteDao, never()).agregarPaciente(paciente);
     }
 
     @Test
     void registrarTraduceViolacionUnicaAConflicto409() throws Exception {
         Paciente paciente = paciente();
-        when(pacienteDao.existeDni("40555666")).thenReturn(false);
-        when(pacienteDao.existePaciente("40555666", 7)).thenReturn(false);
+        when(pacienteDao.buscarPorDni("40555666")).thenReturn(null);
         doThrow(new SQLException(
                 "Violation of UNIQUE KEY constraint 'UQ_Pacientes_DNI'.",
                 "23000",
@@ -92,12 +96,54 @@ class PacienteServiceTest {
     @Test
     void registrarAceptaDniNuevoDistintoDelTitular() throws Exception {
         Paciente paciente = paciente();
-        when(pacienteDao.existeDni("40555666")).thenReturn(false);
-        when(pacienteDao.existePaciente("40555666", 7)).thenReturn(false);
+        when(pacienteDao.buscarPorDni("40555666")).thenReturn(null);
 
         service.registrar(paciente, DNI_TITULAR);
 
         verify(pacienteDao).agregarPaciente(paciente);
+    }
+
+    @Test
+    void registrarRechazaDniConFormatoInvalido() {
+        Paciente paciente = paciente();
+        paciente.setDni("123");
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.registrar(paciente, DNI_TITULAR));
+        assertEquals(400, error.getHttpStatus());
+        assertEquals("El DNI debe contener exactamente 8 dígitos.", error.getMessage());
+    }
+
+    @Test
+    void registrarRechazaFechaNacimientoFutura() {
+        Paciente paciente = paciente();
+        paciente.setFecha("2099-01-01");
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.registrar(paciente, DNI_TITULAR));
+        assertEquals(400, error.getHttpStatus());
+        assertEquals("La fecha de nacimiento no puede ser futura.", error.getMessage());
+    }
+
+    @Test
+    void registrarRechazaCorreoInvalido() {
+        Paciente paciente = paciente();
+        paciente.setCorreo("correo-malo");
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.registrar(paciente, DNI_TITULAR));
+        assertEquals(400, error.getHttpStatus());
+    }
+
+    @Test
+    void editarRechazaTelefonoInvalido() {
+        Paciente paciente = paciente();
+        paciente.setTelefono("abc");
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.editar(paciente, 7));
+        assertEquals(400, error.getHttpStatus());
+        assertEquals("El teléfono no es válido.", error.getMessage());
     }
 
     @Test
@@ -110,10 +156,39 @@ class PacienteServiceTest {
     }
 
     @Test
-    void eliminarUsaElUsuarioDeLaSesion() throws Exception {
-        when(pacienteDao.eliminarPaciente("40555666", 7)).thenReturn(true);
-        service.eliminar("40555666", 7);
-        verify(pacienteDao).eliminarPaciente("40555666", 7);
+    void eliminarArchivaSinBorrarConsultas() throws Exception {
+        Paciente existente = paciente();
+        existente.setActivo(true);
+        when(pacienteDao.buscarPorDniYUsuario("40555666", 7)).thenReturn(existente);
+        when(pacienteDao.archivarPaciente("40555666", 7)).thenReturn(true);
+
+        service.eliminar("40555666", 7, DNI_TITULAR);
+
+        verify(pacienteDao).archivarPaciente("40555666", 7);
+        verify(pacienteDao, never()).agregarPaciente(existente);
+    }
+
+    @Test
+    void eliminarRechazaPacienteTitular() throws Exception {
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.eliminar(DNI_TITULAR, 7, DNI_TITULAR));
+        assertEquals(409, error.getHttpStatus());
+        verify(pacienteDao, never()).archivarPaciente(DNI_TITULAR, 7);
+    }
+
+    @Test
+    void registrarRevinculaHistorialArchivadoPorDni() throws Exception {
+        Paciente archivado = paciente();
+        archivado.setActivo(false);
+        archivado.setParentesco("Padre");
+        when(pacienteDao.buscarPorDni("40555666")).thenReturn(archivado);
+        when(pacienteDao.reactivarYVincular(org.mockito.ArgumentMatchers.any(Paciente.class))).thenReturn(true);
+
+        Paciente nuevo = paciente();
+        service.registrar(nuevo, DNI_TITULAR);
+
+        verify(pacienteDao).reactivarYVincular(nuevo);
+        verify(pacienteDao, never()).agregarPaciente(nuevo);
     }
 
     private Paciente paciente() {
@@ -121,6 +196,16 @@ class PacienteServiceTest {
         paciente.setDni("40555666");
         paciente.setusuarioId(7);
         paciente.setNombre("Luis");
+        paciente.setApellidoPat("Perez");
+        paciente.setApellidoMat("Diaz");
+        paciente.setParentesco("Padre");
+        paciente.setSexo("Masculino");
+        paciente.setFecha("1990-05-10");
+        paciente.setCorreo("luis.perez@exampleclinic.test");
+        paciente.setTelefono("999888777");
+        paciente.setDireccion("Av. Demo 123");
+        paciente.setConsulta("Control");
+        paciente.setActivo(true);
         return paciente;
     }
 }

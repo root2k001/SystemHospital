@@ -161,6 +161,7 @@ class CitaServiceTest {
     @Test
     void rechazaHorarioYaOcupadoAntesDeInsertar() throws Exception {
         stubDoctorYAgenda("2026-12-22", "08:00", "Martes");
+        when(consultaDao.obtenerOCrearPacienteTitular(usuario)).thenReturn(15);
         when(doctorDao.estaOcupado(3, "2026-12-22", "08:00")).thenReturn(true);
 
         BusinessException error = assertThrows(BusinessException.class,
@@ -252,7 +253,6 @@ class CitaServiceTest {
     @Test
     void reservaFamiliarRechazaPacienteDeOtraCuenta() throws Exception {
         stubDoctorYAgenda("2026-12-22", "08:00", "Martes");
-        when(doctorDao.estaOcupado(3, "2026-12-22", "08:00")).thenReturn(false);
         when(consultaDao.pacientePerteneceAUsuario(99, 7)).thenReturn(false);
 
         CitaService.ReservaRequest request = reservaBase();
@@ -301,6 +301,32 @@ class CitaServiceTest {
         SQLException error = assertThrows(SQLException.class,
                 () -> service.reservar(usuario, reservaBase()));
         assertEquals("connection reset", error.getMessage());
+    }
+
+    @Test
+    void rechazaMotivoDeConsultaVacio() {
+        CitaService.ReservaRequest request = reservaBase();
+        request.motivo = "   ";
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.reservar(usuario, request));
+        assertEquals(400, error.getHttpStatus());
+        assertEquals("El motivo de consulta es obligatorio.", error.getMessage());
+    }
+
+    @Test
+    void rechazaDobleReservaDelMismoPacienteConMensajeDeHoraYMedico() throws Exception {
+        stubDoctorYAgenda("2026-12-22", "08:00", "Martes");
+        when(consultaDao.obtenerOCrearPacienteTitular(usuario)).thenReturn(15);
+        when(consultaDao.buscarCitaActivaPaciente(15, "2026-12-22", "08:00"))
+                .thenReturn(Map.of("hora", "08:00", "doctorNombre", "Mateo Ríos"));
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.reservar(usuario, reservaBase()));
+        assertEquals(409, error.getHttpStatus());
+        assertEquals("Este paciente ya tiene una cita programada a las 08:00 con el Dr. Mateo Ríos.",
+                error.getMessage());
+        verify(consultaDao, never()).registrarCita(any());
     }
 
     @Test

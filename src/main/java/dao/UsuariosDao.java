@@ -18,8 +18,8 @@ public class UsuariosDao {
             return null;
         }
 
-        String sql = "INSERT INTO Usuarios(nombre, apellido, correo, contrasena, DNI, FechaNacimiento, genero) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO Usuarios(nombre, apellido, correo, contrasena, DNI, FechaNacimiento, genero, rol) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, N'titular')";
 
         try (Connection con = SqlServerConexion.conectar();
              PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -49,7 +49,7 @@ public class UsuariosDao {
 
     public Usuario autenticar(String correo, String contrasena) throws SQLException {
         String query = "SELECT ID, nombre, apellido, correo, contrasena, DNI, FechaNacimiento, genero, "
-                + "Altura, peso, Tipo_de_Sangre, foto_perfil FROM Usuarios WHERE correo = ?";
+                + "Altura, peso, Tipo_de_Sangre, foto_perfil, rol, doctor_id FROM Usuarios WHERE correo = ?";
 
         try (Connection con = SqlServerConexion.conectar();
              PreparedStatement ps = con.prepareStatement(query)) {
@@ -77,6 +77,9 @@ public class UsuariosDao {
                 u.setPeso(rs.getObject("peso") != null ? String.valueOf(rs.getDouble("peso")) : null);
                 u.setTipoDeSangre(rs.getString("Tipo_de_Sangre"));
                 u.setFotoPerfil(rs.getString("foto_perfil"));
+                u.setRol(rs.getString("rol"));
+                int doctorId = rs.getInt("doctor_id");
+                u.setDoctorId(rs.wasNull() ? null : doctorId);
                 u.setContrasena(null);
                 return u;
             }
@@ -84,11 +87,22 @@ public class UsuariosDao {
     }
 
     public boolean existeUsuario(String dni, String correo) throws SQLException {
-        String sql = "SELECT COUNT(*) FROM Usuarios WHERE DNI = ? OR Correo = ?";
+        return existeDni(dni) || existeCorreo(correo);
+    }
+
+    public boolean existeDni(String dni) throws SQLException {
+        return existePorCampo("DNI", dni);
+    }
+
+    public boolean existeCorreo(String correo) throws SQLException {
+        return existePorCampo("correo", correo);
+    }
+
+    private boolean existePorCampo(String campo, String valor) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM Usuarios WHERE " + campo + " = ?";
         try (Connection con = SqlServerConexion.conectar();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, dni);
-            ps.setString(2, correo);
+            ps.setString(1, valor);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     return rs.getInt(1) > 0;

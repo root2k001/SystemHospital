@@ -14,46 +14,14 @@ import java.util.Map;
 
 public class PacienteDao {
 
-    public boolean eliminarPaciente(String dni, int usuarioId) throws SQLException {
-        try (Connection con = SqlServerConexion.conectar()) {
-            con.setAutoCommit(false);
-
-            try {
-                int pacienteId = -1;
-                String sqlGetId = "SELECT ID FROM Pacientes WHERE DNI = ? AND usuario_id = ?";
-                try (PreparedStatement psGet = con.prepareStatement(sqlGetId)) {
-                    psGet.setString(1, dni);
-                    psGet.setInt(2, usuarioId);
-                    try (ResultSet rs = psGet.executeQuery()) {
-                        if (rs.next()) {
-                            pacienteId = rs.getInt("ID");
-                        } else {
-                            con.rollback();
-                            return false;
-                        }
-                    }
-                }
-
-                String sqlDelConsultas = "DELETE FROM Consultas WHERE paciente_id = ?";
-                try (PreparedStatement psDel = con.prepareStatement(sqlDelConsultas)) {
-                    psDel.setInt(1, pacienteId);
-                    psDel.executeUpdate();
-                }
-
-                String sqlDelPac = "DELETE FROM Pacientes WHERE ID = ? AND usuario_id = ?";
-                try (PreparedStatement psDelPac = con.prepareStatement(sqlDelPac)) {
-                    psDelPac.setInt(1, pacienteId);
-                    psDelPac.setInt(2, usuarioId);
-                    int filasAfectadas = psDelPac.executeUpdate();
-                    con.commit();
-                    return filasAfectadas > 0;
-                }
-            } catch (SQLException ex) {
-                con.rollback();
-                throw ex;
-            } finally {
-                con.setAutoCommit(true);
-            }
+    public boolean archivarPaciente(String dni, int usuarioId) throws SQLException {
+        String sql = "UPDATE Pacientes SET activo = 0 "
+                + "WHERE DNI = ? AND usuario_id = ? AND activo = 1 AND Parentesco <> N'Titular'";
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, dni);
+            ps.setInt(2, usuarioId);
+            return ps.executeUpdate() > 0;
         }
     }
 
@@ -61,22 +29,12 @@ public class PacienteDao {
         String query = "INSERT INTO Pacientes "
                 + "(Parentesco, DNI, Genero, ApellidoPat, ApellidoMat, Nombre, "
                 + " FechaNacimiento, Correo, Telefono, Direccion, Motivo_consulta, "
-                + " usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + " usuario_id, activo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
 
         try (Connection con = SqlServerConexion.conectar();
              PreparedStatement ps = con.prepareStatement(query)) {
 
-            ps.setString(1, paciente.getParentesco());
-            ps.setString(2, paciente.getDni());
-            ps.setString(3, paciente.getSexo());
-            ps.setString(4, paciente.getApellidoPat());
-            ps.setString(5, paciente.getApellidoMat());
-            ps.setString(6, paciente.getNombre());
-            ps.setString(7, emptyToNull(paciente.getFecha()));
-            ps.setString(8, paciente.getCorreo());
-            ps.setString(9, paciente.getTelefono());
-            ps.setString(10, paciente.getDireccion());
-            ps.setString(11, paciente.getConsulta());
+            bindPaciente(ps, paciente);
             ps.setInt(12, paciente.getusuarioId());
             int filas = ps.executeUpdate();
             if (filas <= 0) {
@@ -85,10 +43,35 @@ public class PacienteDao {
         }
     }
 
+    public boolean reactivarYVincular(Paciente paciente) throws SQLException {
+        String query = "UPDATE Pacientes SET Parentesco = ?, Genero = ?, ApellidoPat = ?, ApellidoMat = ?, "
+                + "Nombre = ?, FechaNacimiento = ?, Correo = ?, Telefono = ?, Direccion = ?, "
+                + "Motivo_consulta = ?, usuario_id = ?, activo = 1 "
+                + "WHERE DNI = ? AND activo = 0";
+
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(query)) {
+            ps.setString(1, paciente.getParentesco());
+            ps.setString(2, paciente.getSexo());
+            ps.setString(3, paciente.getApellidoPat());
+            ps.setString(4, paciente.getApellidoMat());
+            ps.setString(5, paciente.getNombre());
+            ps.setString(6, emptyToNull(paciente.getFecha()));
+            ps.setString(7, paciente.getCorreo());
+            ps.setString(8, paciente.getTelefono());
+            ps.setString(9, paciente.getDireccion());
+            ps.setString(10, paciente.getConsulta());
+            ps.setInt(11, paciente.getusuarioId());
+            ps.setString(12, paciente.getDni());
+            return ps.executeUpdate() > 0;
+        }
+    }
+
     public List<Map<String, Object>> obtenerTodosLosPacientes(int idUsuario) throws SQLException {
         List<Map<String, Object>> listaPacientes = new ArrayList<>();
         String sql = "SELECT ID, Nombre, FechaNacimiento, Genero, Telefono, Direccion, Motivo_consulta, "
-                + "Parentesco, DNI, ApellidoPat, ApellidoMat, Correo FROM Pacientes WHERE usuario_id = ?";
+                + "Parentesco, DNI, ApellidoPat, ApellidoMat, Correo FROM Pacientes "
+                + "WHERE usuario_id = ? AND activo = 1";
 
         try (Connection con = SqlServerConexion.conectar();
              PreparedStatement pstmt = con.prepareStatement(sql)) {
@@ -117,7 +100,7 @@ public class PacienteDao {
 
     public boolean editarPaciente(Paciente paciente, int usuarioId) throws SQLException {
         String query = "UPDATE Pacientes SET Parentesco = ?, Correo = ?, FechaNacimiento = ?, Telefono = ?, Direccion = ? "
-                + "WHERE DNI = ? AND usuario_id = ?";
+                + "WHERE DNI = ? AND usuario_id = ? AND activo = 1";
 
         try (Connection connection = SqlServerConexion.conectar();
              PreparedStatement ps = connection.prepareStatement(query)) {
@@ -133,7 +116,7 @@ public class PacienteDao {
     }
 
     public boolean existePaciente(String dni, int usuarioId) throws SQLException {
-        String sql = "SELECT COUNT(*) FROM Pacientes WHERE DNI = ? AND usuario_id = ?";
+        String sql = "SELECT COUNT(*) FROM Pacientes WHERE DNI = ? AND usuario_id = ? AND activo = 1";
 
         try (Connection con = SqlServerConexion.conectar();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -149,10 +132,10 @@ public class PacienteDao {
     }
 
     /**
-     * True when any patient row already uses this DNI, regardless of account.
+     * True when any active patient row already uses this DNI, regardless of account.
      */
     public boolean existeDni(String dni) throws SQLException {
-        String sql = "SELECT COUNT(*) FROM Pacientes WHERE DNI = ?";
+        String sql = "SELECT COUNT(*) FROM Pacientes WHERE DNI = ? AND activo = 1";
 
         try (Connection con = SqlServerConexion.conectar();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -161,6 +144,72 @@ public class PacienteDao {
                 return rs.next() && rs.getInt(1) > 0;
             }
         }
+    }
+
+    public Paciente buscarPorDni(String dni) throws SQLException {
+        String sql = "SELECT ID, Parentesco, DNI, Genero, ApellidoPat, ApellidoMat, Nombre, "
+                + "FechaNacimiento, Correo, Telefono, Direccion, Motivo_consulta, usuario_id, activo "
+                + "FROM Pacientes WHERE DNI = ?";
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, dni);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                return mapPaciente(rs);
+            }
+        }
+    }
+
+    public Paciente buscarPorDniYUsuario(String dni, int usuarioId) throws SQLException {
+        String sql = "SELECT ID, Parentesco, DNI, Genero, ApellidoPat, ApellidoMat, Nombre, "
+                + "FechaNacimiento, Correo, Telefono, Direccion, Motivo_consulta, usuario_id, activo "
+                + "FROM Pacientes WHERE DNI = ? AND usuario_id = ?";
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, dni);
+            ps.setInt(2, usuarioId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                return mapPaciente(rs);
+            }
+        }
+    }
+
+    private static Paciente mapPaciente(ResultSet rs) throws SQLException {
+        Paciente paciente = new Paciente();
+        paciente.setId(rs.getInt("ID"));
+        paciente.setParentesco(rs.getString("Parentesco"));
+        paciente.setDni(rs.getString("DNI"));
+        paciente.setSexo(rs.getString("Genero"));
+        paciente.setApellidoPat(rs.getString("ApellidoPat"));
+        paciente.setApellidoMat(rs.getString("ApellidoMat"));
+        paciente.setNombre(rs.getString("Nombre"));
+        paciente.setFecha(rs.getString("FechaNacimiento"));
+        paciente.setCorreo(rs.getString("Correo"));
+        paciente.setTelefono(rs.getString("Telefono"));
+        paciente.setDireccion(rs.getString("Direccion"));
+        paciente.setConsulta(rs.getString("Motivo_consulta"));
+        paciente.setusuarioId(rs.getInt("usuario_id"));
+        paciente.setActivo(rs.getBoolean("activo"));
+        return paciente;
+    }
+
+    private static void bindPaciente(PreparedStatement ps, Paciente paciente) throws SQLException {
+        ps.setString(1, paciente.getParentesco());
+        ps.setString(2, paciente.getDni());
+        ps.setString(3, paciente.getSexo());
+        ps.setString(4, paciente.getApellidoPat());
+        ps.setString(5, paciente.getApellidoMat());
+        ps.setString(6, paciente.getNombre());
+        ps.setString(7, emptyToNull(paciente.getFecha()));
+        ps.setString(8, paciente.getCorreo());
+        ps.setString(9, paciente.getTelefono());
+        ps.setString(10, paciente.getDireccion());
+        ps.setString(11, paciente.getConsulta());
     }
 
     private static String emptyToNull(String value) {

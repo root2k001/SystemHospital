@@ -53,7 +53,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     toastIcon.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
                     
                     setTimeout(function() {
-                        window.location.href = 'GestionPacientes.jsp';
+                        window.location.href = data.redirect || 'GestionPacientes.jsp';
                     }, 1500);
                 }
             } else {
