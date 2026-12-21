@@ -197,9 +197,14 @@ public class ConsultaDao {
 
     public List<Map<String, Object>> listarPorDoctor(int doctorId) throws SQLException {
         String sql = "SELECT c.ID, c.paciente_id, c.doctor_id, c.codigo_reserva, c.fecha, c.hora, c.motivo, "
-                + "c.estado, p.Nombre AS pac_nombre, p.ApellidoPat AS pac_apellido, p.DNI AS pac_dni "
+                + "c.estado, p.Nombre AS pac_nombre, p.ApellidoPat AS pac_apellido, p.DNI AS pac_dni, "
+                + "p.Parentesco, p.usuario_id, "
+                + "CASE WHEN p.Parentesco = N'Titular' THEN u.peso ELSE p.peso END AS clin_peso, "
+                + "CASE WHEN p.Parentesco = N'Titular' THEN u.Altura ELSE p.altura END AS clin_altura, "
+                + "CASE WHEN p.Parentesco = N'Titular' THEN u.Tipo_de_Sangre ELSE p.Tipo_de_Sangre END AS clin_sangre "
                 + "FROM Consultas c "
                 + "LEFT JOIN Pacientes p ON c.paciente_id = p.ID "
+                + "LEFT JOIN Usuarios u ON u.ID = p.usuario_id "
                 + "WHERE c.doctor_id = ? "
                 + "ORDER BY c.fecha DESC, c.hora DESC";
 
@@ -221,6 +226,10 @@ public class ConsultaDao {
                     row.put("pacNombre", rs.getString("pac_nombre"));
                     row.put("pacApellido", rs.getString("pac_apellido"));
                     row.put("pacDni", rs.getString("pac_dni"));
+                    row.put("parentesco", rs.getString("Parentesco"));
+                    row.put("peso", decimalAsString(rs, "clin_peso"));
+                    row.put("altura", decimalAsString(rs, "clin_altura"));
+                    row.put("tipoDeSangre", rs.getString("clin_sangre"));
                     lista.add(row);
                 }
             }
@@ -323,5 +332,10 @@ public class ConsultaDao {
             return null;
         }
         return value;
+    }
+
+    private static String decimalAsString(ResultSet rs, String column) throws SQLException {
+        Object value = rs.getObject(column);
+        return value == null ? "" : String.valueOf(rs.getDouble(column));
     }
 }

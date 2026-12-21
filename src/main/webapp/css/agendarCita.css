@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700;800&display=swap');
 
 /* ============================================================
-   HOSPIRA PREMIUM — AGENDAR CITA WIZARD STYLESHEET
+   LuMed — AGENDAR CITA WIZARD STYLESHEET
    Aislado: No hereda ni modifica nada de globals.css o estilosGestionPac.css
    ============================================================ */
 
@@ -56,6 +56,26 @@
 }
 .required-mark { color: #EF4444; }
 .motivo-hint { margin: 6px 0 0; font-size: .75rem; color: var(--text-muted); }
+.clinical-optional {
+    margin-top: 18px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--primary-light);
+}
+.clinical-optional h3 { margin: 0 0 6px; font-size: 0.95rem; }
+.clinical-optional p { margin: 0 0 12px; font-size: 0.8rem; color: var(--text-muted); }
+.clinical-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.clinical-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem; font-weight: 600; }
+.clinical-grid input, .clinical-grid select {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: var(--font-body);
+}
+@media (max-width: 720px) {
+    .clinical-grid { grid-template-columns: 1fr; }
+}
 
 /* ============================================================
    PAGE LAYOUT

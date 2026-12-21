@@ -16,7 +16,10 @@ public class Paciente {
     String direccion;
     String consulta;
      int usuarioId;
-     boolean activo = true; 
+     boolean activo = true;
+     String peso;
+     String altura;
+     String tipoDeSangre; 
     
      public Paciente() {
  		super();
@@ -152,6 +155,30 @@ public class Paciente {
 
 	public void setActivo(boolean activo) {
 		this.activo = activo;
+	}
+
+	public String getPeso() {
+		return peso;
+	}
+
+	public void setPeso(String peso) {
+		this.peso = peso;
+	}
+
+	public String getAltura() {
+		return altura;
+	}
+
+	public void setAltura(String altura) {
+		this.altura = altura;
+	}
+
+	public String getTipoDeSangre() {
+		return tipoDeSangre;
+	}
+
+	public void setTipoDeSangre(String tipoDeSangre) {
+		this.tipoDeSangre = tipoDeSangre;
 	}
 
 	

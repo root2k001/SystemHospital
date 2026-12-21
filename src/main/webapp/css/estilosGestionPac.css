@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap');
 
 /* ============================================
-   HOSPIRA PREMIUM — GESTION PANEL STYLESHEET
+   LuMed — GESTION PANEL STYLESHEET
    ============================================ */
 
 /* --- RESET & BASE --- */
@@ -798,7 +798,7 @@ input:disabled { background: #E5E7EB; cursor: not-allowed; color: #6B7280; }
 /* ============================================
    TOAST / NOTIFICATION OVERRIDE FOR THIS PAGE
    ============================================ */
-.hospira-toast { top: 24px; right: 24px; z-index: 1200; }
+.lumed-toast { top: 24px; right: 24px; z-index: 1200; }
 
 /* ============================================
    RESPONSIVE

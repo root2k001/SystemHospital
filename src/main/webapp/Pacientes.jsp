@@ -6,7 +6,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hospira Premium | Pacientes</title>
+    <title>LuMed | Pacientes</title>
     <link rel="stylesheet" href="css/globals.css">
     <link rel="stylesheet" href="css/estilosGestionPac.css">
     <link rel="stylesheet" href="css/shared.css">
@@ -125,6 +125,9 @@
                 <option>Padre</option><option>Madre</option><option>Conyugue</option>
                 <option>Hermano(a)</option><option>Hijo</option><option>Otro</option>
             </select>
+        </div>
+        <div class="labelcontainer"><label>DNI</label>
+            <input id="txtDniPac" type="text" name="dni" readonly>
         </div>
         <div class="labelcontainer"><label>Correo Electrónico</label>
             <input id="txtCorreoPac" type="text" name="correo">

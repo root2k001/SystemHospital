@@ -91,6 +91,9 @@ BEGIN
         Motivo_consulta  NVARCHAR(250)     NULL,
         usuario_id       INT               NOT NULL,
         activo           BIT               NOT NULL CONSTRAINT DF_Pacientes_activo DEFAULT (1),
+        peso             DECIMAL(6,2)      NULL,
+        altura           DECIMAL(5,2)      NULL,
+        Tipo_de_Sangre   NVARCHAR(5)       NULL,
         CONSTRAINT FK_Pacientes_Usuarios FOREIGN KEY (usuario_id) REFERENCES dbo.Usuarios (ID),
         CONSTRAINT UQ_Pacientes_usuario_DNI UNIQUE (usuario_id, DNI),
         CONSTRAINT UQ_Pacientes_DNI UNIQUE (DNI)
@@ -103,6 +106,27 @@ IF OBJECT_ID(N'dbo.Pacientes', N'U') IS NOT NULL
 BEGIN
     ALTER TABLE dbo.Pacientes ADD activo BIT NOT NULL
         CONSTRAINT DF_Pacientes_activo DEFAULT (1);
+END
+GO
+
+IF OBJECT_ID(N'dbo.Pacientes', N'U') IS NOT NULL
+   AND COL_LENGTH(N'dbo.Pacientes', N'peso') IS NULL
+BEGIN
+    ALTER TABLE dbo.Pacientes ADD peso DECIMAL(6,2) NULL;
+END
+GO
+
+IF OBJECT_ID(N'dbo.Pacientes', N'U') IS NOT NULL
+   AND COL_LENGTH(N'dbo.Pacientes', N'altura') IS NULL
+BEGIN
+    ALTER TABLE dbo.Pacientes ADD altura DECIMAL(5,2) NULL;
+END
+GO
+
+IF OBJECT_ID(N'dbo.Pacientes', N'U') IS NOT NULL
+   AND COL_LENGTH(N'dbo.Pacientes', N'Tipo_de_Sangre') IS NULL
+BEGIN
+    ALTER TABLE dbo.Pacientes ADD Tipo_de_Sangre NVARCHAR(5) NULL;
 END
 GO
 

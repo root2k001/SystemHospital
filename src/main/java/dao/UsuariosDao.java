@@ -144,6 +144,49 @@ public class UsuariosDao {
         return false;
     }
 
+    public Usuario obtenerPorId(int idUsuario) throws SQLException {
+        String query = "SELECT ID, nombre, apellido, correo, DNI, FechaNacimiento, genero, "
+                + "Altura, peso, Tipo_de_Sangre, foto_perfil, rol, doctor_id FROM Usuarios WHERE ID = ?";
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(query)) {
+            ps.setInt(1, idUsuario);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                Usuario u = new Usuario();
+                u.setId(rs.getInt("ID"));
+                u.setNombre(rs.getString("nombre"));
+                u.setApellido(rs.getString("apellido"));
+                u.setCorreo(rs.getString("correo"));
+                u.setDni(rs.getString("DNI"));
+                u.setFechNac(rs.getString("FechaNacimiento"));
+                u.setSexo(rs.getString("genero"));
+                u.setAltura(rs.getObject("Altura") != null ? String.valueOf(rs.getDouble("Altura")) : null);
+                u.setPeso(rs.getObject("peso") != null ? String.valueOf(rs.getDouble("peso")) : null);
+                u.setTipoDeSangre(rs.getString("Tipo_de_Sangre"));
+                u.setFotoPerfil(rs.getString("foto_perfil"));
+                u.setRol(rs.getString("rol"));
+                int doctorId = rs.getInt("doctor_id");
+                u.setDoctorId(rs.wasNull() ? null : doctorId);
+                return u;
+            }
+        }
+    }
+
+    public boolean actualizarDatosClinicos(int idUsuario, String altura, String peso, String tipoSangre)
+            throws SQLException {
+        String sql = "UPDATE Usuarios SET Altura = ?, peso = ?, Tipo_de_sangre = ? WHERE ID = ?";
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            setNullableDecimal(ps, 1, altura);
+            setNullableDecimal(ps, 2, peso);
+            ps.setString(3, tipoSangre);
+            ps.setInt(4, idUsuario);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
     public boolean actualizarFoto(int idUsuario, String fotoBase64) throws SQLException {
         String sql = "UPDATE Usuarios SET foto_perfil = ? WHERE ID = ?";
         try (Connection con = SqlServerConexion.conectar();

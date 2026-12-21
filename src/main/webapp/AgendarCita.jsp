@@ -20,6 +20,9 @@
     usuarioJs.put("correo", usuario.getCorreo() != null ? usuario.getCorreo() : "");
     usuarioJs.put("dni", usuario.getDni() != null ? usuario.getDni() : "");
     usuarioJs.put("sexo", usuario.getSexo() != null ? usuario.getSexo() : "");
+    usuarioJs.put("peso", usuario.getPeso() != null ? usuario.getPeso() : "");
+    usuarioJs.put("altura", usuario.getAltura() != null ? usuario.getAltura() : "");
+    usuarioJs.put("tipoDeSangre", usuario.getTipoDeSangre() != null ? usuario.getTipoDeSangre() : "");
 %>
 
 <!DOCTYPE html>
@@ -27,8 +30,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hospira Premium | Agendar Cita Médica</title>
-    <meta name="description" content="Reserva tu cita médica en Hospira Premium. Selecciona especialidad, médico y horario disponible.">
+    <title>LuMed | Agendar Cita Médica</title>
+    <meta name="description" content="Reserva tu cita médica en LuMed. Selecciona especialidad, médico y horario disponible.">
     <link rel="stylesheet" href="css/globals.css">
     <link rel="stylesheet" href="css/estilosGestionPac.css">
     <link rel="stylesheet" href="css/shared.css">
@@ -140,6 +143,38 @@
                                 Selecciona el paciente
                             </h3>
                             <div class="paciente-list" id="pacientes-list"></div>
+                        </div>
+                    </div>
+
+                    <div class="motivo-field" id="motivo-paso1" hidden>
+                        <label for="motivo-consulta">Motivo de consulta <span class="required-mark">*</span></label>
+                        <textarea id="motivo-consulta" maxlength="250" required placeholder="Describe el motivo de la consulta"></textarea>
+                        <p class="motivo-hint">Campo obligatorio. Máximo 250 caracteres.</p>
+                    </div>
+
+                    <div class="clinical-optional" id="clinical-optional" hidden>
+                        <h3>Datos cl&iacute;nicos opcionales</h3>
+                        <p>Si falta peso, altura o tipo de sangre, puedes completarlos ahora. No son obligatorios para continuar.</p>
+                        <div class="clinical-grid">
+                            <label>Peso (kg)
+                                <input type="text" id="clinico-peso" inputmode="decimal" placeholder="Ej: 70">
+                            </label>
+                            <label>Altura / talla (m)
+                                <input type="text" id="clinico-altura" inputmode="decimal" placeholder="Ej: 1.70">
+                            </label>
+                            <label>Tipo de sangre
+                                <select id="clinico-sangre">
+                                    <option value="">Seleccione</option>
+                                    <option value="A+">A+</option>
+                                    <option value="A-">A-</option>
+                                    <option value="B+">B+</option>
+                                    <option value="B-">B-</option>
+                                    <option value="AB+">AB+</option>
+                                    <option value="AB-">AB-</option>
+                                    <option value="O+">O+</option>
+                                    <option value="O-">O-</option>
+                                </select>
+                            </label>
                         </div>
                     </div>
 
@@ -289,12 +324,6 @@
                                 <p>El pago en l&iacute;nea es una simulaci&oacute;n. No se solicitan ni guardan datos de tarjeta.</p>
                             </div>
 
-                            <div class="motivo-field">
-                                <label for="motivo-consulta">Motivo de consulta <span class="required-mark">*</span></label>
-                                <textarea id="motivo-consulta" maxlength="250" required placeholder="Describe el motivo de la consulta"></textarea>
-                                <p class="motivo-hint">Campo obligatorio. Máximo 250 caracteres.</p>
-                            </div>
-
                             <div class="price-display">
                                 <div class="price-label">Total a pagar (incluye IGV 18%)</div>
                                 <div class="price-amount" id="price-amount">
@@ -392,7 +421,7 @@
                             <div class="success-detail-card">
                                 <span class="detail-icon">&#127973;</span>
                                 <div class="detail-label">Sede</div>
-                                <div class="detail-value">Hospira Premium</div>
+                                <div class="detail-value">LuMed</div>
                             </div>
                             <div class="success-detail-card">
                                 <span class="detail-icon">&#128205;</span>
@@ -436,7 +465,7 @@
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
                 </div>
                 <div>
-                    <div class="invoice-brand-name">Hospira Premium</div>
+                    <div class="invoice-brand-name">LuMed</div>
                     <div class="invoice-brand-sub">Centro M&eacute;dico Digital</div>
                 </div>
             </div>
@@ -502,7 +531,7 @@
             </div>
 
             <div class="invoice-footer-note">
-                Esta es una factura de demostraci&oacute;n generada por el sistema acad&eacute;mico Hospira Premium.<br>
+                Esta es una factura de demostraci&oacute;n generada por el sistema acad&eacute;mico LuMed.<br>
                 No tiene validez tributaria real. C&oacute;digo de reserva: <strong id="inv-codigo-footer">&mdash;</strong>
             </div>
         </div>
@@ -531,8 +560,8 @@
 
 <!-- =================== JSP DATA INJECTION =================== -->
 <script>
-    window.HOSPIRA_USUARIO = <%= JsonViews.toScriptJson(usuarioJs) %>;
-    window.HOSPIRA_PACIENTES = [];
+    window.LUMED_USUARIO = <%= JsonViews.toScriptJson(usuarioJs) %>;
+    window.LUMED_PACIENTES = [];
 </script>
 
 <!-- =================== SCRIPTS =================== -->

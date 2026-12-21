@@ -1,5 +1,5 @@
 /* ============================================================
-   HOSPIRA PREMIUM - AGENDAR CITA WIZARD
+   LuMed - AGENDAR CITA WIZARD
    js/agendarCita.js
    ============================================================ */
 
@@ -175,8 +175,20 @@ function goToStep(step, direction) {
 }
 
 function nextStep() {
+    if (STATE.currentStep === 1) {
+        avanzarPaso1();
+        return;
+    }
     if (!validateStep(STATE.currentStep)) return;
     if (STATE.currentStep < STATE.totalSteps) goToStep(STATE.currentStep + 1);
+}
+
+function avanzarPaso1() {
+    if (!validateStep(1)) return;
+    if (!motivoConsultaValido()) return;
+    guardarDatosClinicosOpcionales().then(function(ok) {
+        if (ok) goToStep(2);
+    });
 }
 
 function prevStep() {
@@ -192,6 +204,9 @@ function validateStep(step) {
             }
             if (STATE.tipoReserva === 'familiar' && !STATE.pacienteSeleccionado) {
                 showWizardNotify('\uD83D\uDC65', 'Selecciona un paciente', 'Por favor selecciona el familiar o conocido para quien es la cita.');
+                return false;
+            }
+            if (!motivoConsultaValido()) {
                 return false;
             }
             return true;
@@ -226,10 +241,91 @@ function selectTipo(tipo) {
         if (familiarSel) familiarSel.classList.add('show');
         renderPacientesList();
         STATE.pacienteSeleccionado = null;
+        mostrarMotivoPaso1(true);
+        prellenarMotivo('');
+        mostrarFormularioClinico(false);
     } else {
         if (familiarSel) familiarSel.classList.remove('show');
         STATE.pacienteSeleccionado = null;
+        mostrarMotivoPaso1(true);
+        prellenarMotivo('');
+        mostrarFormularioClinico(faltanDatosClinicosTitular());
     }
+}
+
+function mostrarMotivoPaso1(visible) {
+    var bloque = document.getElementById('motivo-paso1');
+    if (bloque) bloque.hidden = !visible;
+}
+
+function prellenarMotivo(valor) {
+    var campo = document.getElementById('motivo-consulta');
+    if (!campo) return;
+    campo.value = valor || '';
+    STATE.motivo = campo.value.trim();
+}
+
+function faltanDatosClinicosTitular() {
+    var usuario = window.LUMED_USUARIO || {};
+    return !String(usuario.peso || '').trim()
+        || !String(usuario.altura || '').trim()
+        || !String(usuario.tipoDeSangre || '').trim();
+}
+
+function mostrarFormularioClinico(visible) {
+    var bloque = document.getElementById('clinical-optional');
+    if (!bloque) return;
+    bloque.hidden = !visible;
+    if (!visible) return;
+    var usuario = window.LUMED_USUARIO || {};
+    var peso = document.getElementById('clinico-peso');
+    var altura = document.getElementById('clinico-altura');
+    var sangre = document.getElementById('clinico-sangre');
+    if (peso) peso.value = usuario.peso || '';
+    if (altura) altura.value = usuario.altura || '';
+    if (sangre) sangre.value = usuario.tipoDeSangre || '';
+}
+
+function guardarDatosClinicosOpcionales() {
+    if (STATE.tipoReserva !== 'titular' || !faltanDatosClinicosTitular()) {
+        return Promise.resolve(true);
+    }
+    var peso = document.getElementById('clinico-peso');
+    var altura = document.getElementById('clinico-altura');
+    var sangre = document.getElementById('clinico-sangre');
+    var pesoVal = peso ? peso.value.trim() : '';
+    var alturaVal = altura ? altura.value.trim() : '';
+    var sangreVal = sangre ? sangre.value.trim() : '';
+    if (!pesoVal && !alturaVal && !sangreVal) {
+        return Promise.resolve(true);
+    }
+    return fetch('GestionUsuarioServlet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            accion: 'actualizarDatosClinicos',
+            peso: pesoVal,
+            altura: alturaVal,
+            tipoSangre: sangreVal
+        })
+    })
+        .then(function(res) { return res.json().then(function(data) { return { ok: res.ok, data: data }; }); })
+        .then(function(result) {
+            var data = result.data || {};
+            if (!result.ok || !data.status) {
+                showWizardNotify('\u26A0\uFE0F', 'Datos cl\u00EDnicos', data.mensaje || 'No se pudieron guardar los datos cl\u00EDnicos.');
+                return false;
+            }
+            window.LUMED_USUARIO = window.LUMED_USUARIO || {};
+            window.LUMED_USUARIO.peso = data.peso || pesoVal;
+            window.LUMED_USUARIO.altura = data.altura || alturaVal;
+            window.LUMED_USUARIO.tipoDeSangre = data.tipoDeSangre || sangreVal;
+            return true;
+        })
+        .catch(function() {
+            showWizardNotify('\u26A0\uFE0F', 'Error de conexi\u00F3n', 'No se pudieron guardar los datos cl\u00EDnicos.');
+            return false;
+        });
 }
 
 function cargarPacientesFamiliares() {
@@ -239,8 +335,8 @@ function cargarPacientesFamiliares() {
             return res.json();
         })
         .then(function(data) {
-            window.HOSPIRA_PACIENTES = Array.isArray(data) ? data : [];
-            var familiares = window.HOSPIRA_PACIENTES.filter(function(p) {
+            window.LUMED_PACIENTES = Array.isArray(data) ? data : [];
+            var familiares = window.LUMED_PACIENTES.filter(function(p) {
                 return (p.parentesco || '').toLowerCase() !== 'titular';
             });
             var badge = document.getElementById('familiares-count');
@@ -248,7 +344,7 @@ function cargarPacientesFamiliares() {
             if (STATE.tipoReserva === 'familiar') renderPacientesList();
         })
         .catch(function() {
-            window.HOSPIRA_PACIENTES = [];
+            window.LUMED_PACIENTES = [];
         });
 }
 
@@ -256,7 +352,7 @@ function renderPacientesList() {
     var list = document.getElementById('pacientes-list');
     if (!list) return;
 
-    var rawPacientes = window.HOSPIRA_PACIENTES || [];
+    var rawPacientes = window.LUMED_PACIENTES || [];
     var pacientes = rawPacientes.filter(function(p) {
         return (p.parentesco || '').toLowerCase() !== 'titular';
     });
@@ -313,6 +409,8 @@ function selectPaciente(paciente, el) {
     document.querySelectorAll('.paciente-item').forEach(function(i) { i.classList.remove('selected'); });
     el.classList.add('selected');
     STATE.pacienteSeleccionado = paciente;
+    mostrarMotivoPaso1(true);
+    prellenarMotivo(paciente.motivo || paciente.Motivo_consulta || '');
 }
 
 function cargarEspecialidades() {
@@ -646,7 +744,7 @@ function renderConfirmation() {
         }
     }
     var doc = STATE.doctorSeleccionado;
-    var usuario = window.HOSPIRA_USUARIO || {};
+    var usuario = window.LUMED_USUARIO || {};
 
     var pacNombre;
     if (STATE.tipoReserva === 'titular') {
@@ -726,13 +824,21 @@ function motivoConsultaValido() {
 }
 
 function pagarAhora() {
-    if (!motivoConsultaValido()) return;
+    if (!STATE.motivo) {
+        showWizardNotify('\u26A0\uFE0F', 'Motivo requerido', 'El motivo de consulta es obligatorio.');
+        goToStep(1, 'back');
+        return;
+    }
     STATE.metodoPago = 'inmediato';
     processReservation();
 }
 
 function pagarDia() {
-    if (!motivoConsultaValido()) return;
+    if (!STATE.motivo) {
+        showWizardNotify('\u26A0\uFE0F', 'Motivo requerido', 'El motivo de consulta es obligatorio.');
+        goToStep(1, 'back');
+        return;
+    }
     STATE.metodoPago = 'presencial';
     processReservation();
 }
@@ -837,7 +943,7 @@ function renderInvoice() {
     for (var n = 0; n < ESPECIALIDADES.length; n++) {
         if (ESPECIALIDADES[n].id === STATE.especialidadSeleccionada) { esp = ESPECIALIDADES[n]; break; }
     }
-    var usuario = window.HOSPIRA_USUARIO || {};
+    var usuario = window.LUMED_USUARIO || {};
 
     var pacNombre, pacDNI, pacEmail, pacParentesco;
     if (STATE.tipoReserva === 'titular') {

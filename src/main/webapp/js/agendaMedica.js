@@ -15,6 +15,24 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         });
     }
+
+    var cancel = document.getElementById('clinical-cancel');
+    if (cancel) cancel.addEventListener('click', cerrarModalClinico);
+
+    var overlay = document.getElementById('clinical-modal-overlay');
+    if (overlay) {
+        overlay.addEventListener('click', function (event) {
+            if (event.target === overlay) cerrarModalClinico();
+        });
+    }
+
+    var form = document.getElementById('clinical-form');
+    if (form) {
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            guardarDatosClinicos();
+        });
+    }
 });
 
 function cargarAgenda() {
@@ -82,6 +100,13 @@ function celdaBadge(text, estado) {
 
 function celdaAccion(cita, estado) {
     var td = document.createElement('td');
+    var datosBtn = document.createElement('button');
+    datosBtn.type = 'button';
+    datosBtn.className = 'btn-datos-clinicos';
+    datosBtn.textContent = 'Datos clínicos';
+    datosBtn.addEventListener('click', function () { abrirModalClinico(cita); });
+    td.appendChild(datosBtn);
+
     if (estado === 'reservada') {
         var btn = document.createElement('button');
         btn.type = 'button';
@@ -89,10 +114,61 @@ function celdaAccion(cita, estado) {
         btn.textContent = 'Marcar completada';
         btn.addEventListener('click', function () { completarCita(cita.id); });
         td.appendChild(btn);
-    } else {
-        td.textContent = '—';
     }
     return td;
+}
+
+function abrirModalClinico(cita) {
+    fetch('AgendaMedicaServlet?accion=datosClinicos&consultaId=' + encodeURIComponent(cita.id))
+        .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+        .then(function (result) {
+            if (!result.ok) {
+                mostrarFeedback(result.data.error || result.data.mensaje || 'No se pudieron cargar los datos clínicos.', false);
+                return;
+            }
+            var data = result.data || {};
+            document.getElementById('clinical-consulta-id').value = String(cita.id);
+            document.getElementById('clinical-modal-patient').textContent =
+                ((cita.pacNombre || '') + ' ' + (cita.pacApellido || '')).trim() || 'Paciente';
+            document.getElementById('clinical-peso').value = data.peso || '';
+            document.getElementById('clinical-altura').value = data.altura || '';
+            document.getElementById('clinical-sangre').value = data.tipoDeSangre || '';
+            document.getElementById('clinical-modal-overlay').hidden = false;
+        })
+        .catch(function () {
+            mostrarFeedback('Error de red al cargar los datos clínicos.', false);
+        });
+}
+
+function cerrarModalClinico() {
+    var overlay = document.getElementById('clinical-modal-overlay');
+    if (overlay) overlay.hidden = true;
+}
+
+function guardarDatosClinicos() {
+    var consultaId = Number(document.getElementById('clinical-consulta-id').value || 0);
+    fetch('AgendaMedicaServlet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            accion: 'actualizarDatosClinicos',
+            consultaId: consultaId,
+            peso: document.getElementById('clinical-peso').value.trim(),
+            altura: document.getElementById('clinical-altura').value.trim(),
+            tipoSangre: document.getElementById('clinical-sangre').value.trim()
+        })
+    })
+        .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+        .then(function (result) {
+            mostrarFeedback(result.data.mensaje || (result.ok ? 'Datos clínicos actualizados.' : 'No se pudieron guardar los datos clínicos.'), result.ok);
+            if (result.ok) {
+                cerrarModalClinico();
+                cargarAgenda();
+            }
+        })
+        .catch(function () {
+            mostrarFeedback('Error de red al guardar los datos clínicos.', false);
+        });
 }
 
 function completarCita(consultaId) {

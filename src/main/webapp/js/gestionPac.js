@@ -35,7 +35,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!toast) return;
 
-        toast.className = 'hospira-toast ' + type + ' active';
+        toast.className = 'lumed-toast ' + type + ' active';
         toastTitle.innerText = title;
         toastMsg.innerText = message;
 
@@ -115,6 +115,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 var fila = document.createElement('tr');
                 var dni = paciente.DNI || paciente.dni || '';
                 fila.appendChild(celdaTexto(paciente.nombre || ''));
+                fila.appendChild(celdaTexto(dni));
                 fila.appendChild(celdaTexto(paciente.genero || ''));
                 fila.appendChild(celdaTexto(paciente.telefono || ''));
                 fila.appendChild(celdaTexto(paciente.motivo || ''));
@@ -198,6 +199,8 @@ document.addEventListener('DOMContentLoaded', function () {
 				fechaFormateada = fechaFormateada.substring(0, 10);
 			}
 			document.getElementById('cboParentescoPac').value = pacienteEditar.parentesco || '';
+			var dniField = document.getElementById('txtDniPac');
+			if (dniField) dniField.value = pacienteEditar.DNI || pacienteEditar.dni || DNIPaciente || '';
 			document.getElementById('txtCorreoPac').value = pacienteEditar.correo || '';
 			document.getElementById('txtfechaPac').value = fechaFormateada;
 			document.getElementById('txtTelefonoPac').value = pacienteEditar.telefono || '';
