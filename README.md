@@ -1,6 +1,6 @@
-# LuMet — Portal de citas médicas familiares
+# LuMed — Portal de citas médicas familiares
 
-**LuMet** (`SystemHospital`) es un portal web para que una clínica familiar gestione citas sin depender de llamadas, hojas de cálculo ni agendas duplicadas. La familia registra al titular y a sus pacientes, reserva un horario real en hora de Perú y consulta el historial. Cada médico ve solo su agenda, marca las citas atendidas y recibe reseñas verificadas.
+**LuMed** (`SystemHospital`) es un portal web para que una clínica familiar gestione citas sin depender de llamadas, hojas de cálculo ni agendas duplicadas. La familia registra al titular y a sus pacientes, reserva un horario real en hora de Perú y consulta el historial. Cada médico ve solo su agenda, marca las citas atendidas y recibe reseñas verificadas.
 
 Este repositorio cubre la versión 1 completa: autenticación, pacientes, reserva, agenda médica, reseñas, pruebas automáticas y presentación del producto.
 
@@ -73,7 +73,7 @@ No uses esta cuenta en un entorno real. Los titulares se registran desde la apli
 sqlcmd -S localhost -U sa -P 'tu-clave-sa' -C -I -i db/schema.sql
 ```
 
-4. Crea el login de aplicación de mínimos privilegios (no uses `sa` en LuMet):
+4. Crea el login de aplicación de mínimos privilegios (no uses `sa` en LuMed):
 
 ```sql
 CREATE LOGIN hospital_app WITH PASSWORD = 'tu-clave', DEFAULT_DATABASE = SystemHospital;
@@ -123,7 +123,7 @@ GitHub Actions ejecuta el mismo comando con Java 17 (Temurin) en cada `push` y `
 Sustituye cada marcador por la captura real de esa pantalla. No hay imágenes embebidas todavía, para evitar enlaces rotos.
 
 1. **Inicio de sesión** — `Login.jsp`  
-   _Marcador: captura del acceso a LuMet con el formulario de correo y contraseña._
+   _Marcador: captura del acceso a LuMed con el formulario de correo y contraseña._
 
 2. **Pacientes** — `Pacientes.jsp`  
    _Marcador: captura del listado de pacientes y familiares del titular._

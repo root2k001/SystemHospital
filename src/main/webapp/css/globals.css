@@ -1,4 +1,4 @@
-/* LuMet - Global Design System */
+/* LuMed - Global Design System */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
@@ -75,8 +75,8 @@ body {
     border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
-/* LuMet toast notifications */
-.lumet-toast {
+/* LuMed toast notifications */
+.lumed-toast {
     position: fixed;
     top: 24px;
     right: 24px;
@@ -97,11 +97,11 @@ body {
     border-left: 4px solid var(--primary);
 }
 
-.lumet-toast.active {
+.lumed-toast.active {
     transform: translateX(0);
 }
 
-.lumet-toast .toast-icon {
+.lumed-toast .toast-icon {
     width: 32px;
     height: 32px;
     display: flex;
@@ -111,42 +111,42 @@ body {
     flex-shrink: 0;
 }
 
-.lumet-toast .toast-content {
+.lumed-toast .toast-content {
     flex: 1;
 }
 
-.lumet-toast .toast-title {
+.lumed-toast .toast-title {
     font-weight: 700;
     font-size: 0.95rem;
     margin-bottom: 2px;
 }
 
-.lumet-toast .toast-message {
+.lumed-toast .toast-message {
     font-size: 0.85rem;
     color: var(--neutral);
 }
 
 /* Toast Variants */
-.lumet-toast.success {
+.lumed-toast.success {
     border-left-color: var(--success);
 }
-.lumet-toast.success .toast-icon {
+.lumed-toast.success .toast-icon {
     background: rgba(16, 185, 129, 0.1);
     color: var(--success);
 }
 
-.lumet-toast.error {
+.lumed-toast.error {
     border-left-color: var(--error);
 }
-.lumet-toast.error .toast-icon {
+.lumed-toast.error .toast-icon {
     background: rgba(239, 68, 68, 0.1);
     color: var(--error);
 }
 
-.lumet-toast.warning {
+.lumed-toast.warning {
     border-left-color: var(--warning);
 }
-.lumet-toast.warning .toast-icon {
+.lumed-toast.warning .toast-icon {
     background: rgba(245, 158, 11, 0.1);
     color: var(--warning);
 }

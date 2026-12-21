@@ -7,14 +7,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="css/globals.css">
     <link rel="stylesheet" href="css/Register.css">
-    <title>LuMet | Registro de Paciente</title>
+    <title>LuMed | Registro de Paciente</title>
 </head>
 <body>
 
     <main class="page-container">
         <div id="registro-contenedor" class="glass animate-float-up">
             <header class="register-header">
-                <div class="brand-badge">LuMet</div>
+                <div class="brand-badge">LuMed</div>
                 <h2>Registro de Nuevo Paciente</h2>
                 <p>Complete la información para crear su historial clínico digital</p>
             </header>

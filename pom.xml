@@ -8,8 +8,8 @@
     <artifactId>SystemHospital</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <packaging>war</packaging>
-    <name>LuMet</name>
-    <description>LuMet — Portal de citas médicas familiares (SystemHospital)</description>
+    <name>LuMed</name>
+    <description>LuMed — Portal de citas médicas familiares (SystemHospital)</description>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

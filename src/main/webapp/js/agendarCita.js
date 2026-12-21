@@ -1,5 +1,5 @@
 /* ============================================================
-   LuMet - AGENDAR CITA WIZARD
+   LuMed - AGENDAR CITA WIZARD
    js/agendarCita.js
    ============================================================ */
 
@@ -239,8 +239,8 @@ function cargarPacientesFamiliares() {
             return res.json();
         })
         .then(function(data) {
-            window.LUMET_PACIENTES = Array.isArray(data) ? data : [];
-            var familiares = window.LUMET_PACIENTES.filter(function(p) {
+            window.LUMED_PACIENTES = Array.isArray(data) ? data : [];
+            var familiares = window.LUMED_PACIENTES.filter(function(p) {
                 return (p.parentesco || '').toLowerCase() !== 'titular';
             });
             var badge = document.getElementById('familiares-count');
@@ -248,7 +248,7 @@ function cargarPacientesFamiliares() {
             if (STATE.tipoReserva === 'familiar') renderPacientesList();
         })
         .catch(function() {
-            window.LUMET_PACIENTES = [];
+            window.LUMED_PACIENTES = [];
         });
 }
 
@@ -256,7 +256,7 @@ function renderPacientesList() {
     var list = document.getElementById('pacientes-list');
     if (!list) return;
 
-    var rawPacientes = window.LUMET_PACIENTES || [];
+    var rawPacientes = window.LUMED_PACIENTES || [];
     var pacientes = rawPacientes.filter(function(p) {
         return (p.parentesco || '').toLowerCase() !== 'titular';
     });
@@ -646,7 +646,7 @@ function renderConfirmation() {
         }
     }
     var doc = STATE.doctorSeleccionado;
-    var usuario = window.LUMET_USUARIO || {};
+    var usuario = window.LUMED_USUARIO || {};
 
     var pacNombre;
     if (STATE.tipoReserva === 'titular') {
@@ -837,7 +837,7 @@ function renderInvoice() {
     for (var n = 0; n < ESPECIALIDADES.length; n++) {
         if (ESPECIALIDADES[n].id === STATE.especialidadSeleccionada) { esp = ESPECIALIDADES[n]; break; }
     }
-    var usuario = window.LUMET_USUARIO || {};
+    var usuario = window.LUMED_USUARIO || {};
 
     var pacNombre, pacDNI, pacEmail, pacParentesco;
     if (STATE.tipoReserva === 'titular') {

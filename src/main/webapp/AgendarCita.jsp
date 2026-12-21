@@ -27,8 +27,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LuMet | Agendar Cita Médica</title>
-    <meta name="description" content="Reserva tu cita médica en LuMet. Selecciona especialidad, médico y horario disponible.">
+    <title>LuMed | Agendar Cita Médica</title>
+    <meta name="description" content="Reserva tu cita médica en LuMed. Selecciona especialidad, médico y horario disponible.">
     <link rel="stylesheet" href="css/globals.css">
     <link rel="stylesheet" href="css/estilosGestionPac.css">
     <link rel="stylesheet" href="css/shared.css">
@@ -392,7 +392,7 @@
                             <div class="success-detail-card">
                                 <span class="detail-icon">&#127973;</span>
                                 <div class="detail-label">Sede</div>
-                                <div class="detail-value">LuMet</div>
+                                <div class="detail-value">LuMed</div>
                             </div>
                             <div class="success-detail-card">
                                 <span class="detail-icon">&#128205;</span>
@@ -436,7 +436,7 @@
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
                 </div>
                 <div>
-                    <div class="invoice-brand-name">LuMet</div>
+                    <div class="invoice-brand-name">LuMed</div>
                     <div class="invoice-brand-sub">Centro M&eacute;dico Digital</div>
                 </div>
             </div>
@@ -502,7 +502,7 @@
             </div>
 
             <div class="invoice-footer-note">
-                Esta es una factura de demostraci&oacute;n generada por el sistema acad&eacute;mico LuMet.<br>
+                Esta es una factura de demostraci&oacute;n generada por el sistema acad&eacute;mico LuMed.<br>
                 No tiene validez tributaria real. C&oacute;digo de reserva: <strong id="inv-codigo-footer">&mdash;</strong>
             </div>
         </div>
@@ -531,8 +531,8 @@
 
 <!-- =================== JSP DATA INJECTION =================== -->
 <script>
-    window.LUMET_USUARIO = <%= JsonViews.toScriptJson(usuarioJs) %>;
-    window.LUMET_PACIENTES = [];
+    window.LUMED_USUARIO = <%= JsonViews.toScriptJson(usuarioJs) %>;
+    window.LUMED_PACIENTES = [];
 </script>
 
 <!-- =================== SCRIPTS =================== -->
