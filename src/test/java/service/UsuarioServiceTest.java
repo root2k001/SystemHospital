@@ -1,6 +1,7 @@
 package service;
 
 import dao.UsuariosDao;
+import models.Usuario;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -9,6 +10,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,7 +37,8 @@ class UsuarioServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UsuarioService(usuariosDao);
+        service = new UsuarioService(usuariosDao,
+                Clock.fixed(Instant.parse("2026-12-21T15:00:00Z"), ZoneOffset.UTC));
     }
 
     @Test
@@ -149,6 +154,75 @@ class UsuarioServiceTest {
         BusinessException error = assertThrows(BusinessException.class,
                 () -> service.actualizarDatos(1, "ana@exampleclinic.test", "1.70", "70", "O+"));
         assertEquals(500, error.getHttpStatus());
+    }
+
+    @Test
+    void registrarRechazaCamposObligatoriosYFormatosInvalidos() {
+        Usuario vacio = usuarioRegistro();
+        vacio.setNombre(" ");
+        assertEquals(400, assertThrows(BusinessException.class, () -> service.registrar(vacio)).getHttpStatus());
+
+        Usuario dniMal = usuarioRegistro();
+        dniMal.setDni("123");
+        assertEquals("El DNI debe contener exactamente 8 dígitos.",
+                assertThrows(BusinessException.class, () -> service.registrar(dniMal)).getMessage());
+
+        Usuario correoMal = usuarioRegistro();
+        correoMal.setCorreo("no-es-correo");
+        assertEquals(400, assertThrows(BusinessException.class, () -> service.registrar(correoMal)).getHttpStatus());
+
+        Usuario fechaFutura = usuarioRegistro();
+        fechaFutura.setFechNac("2099-01-01");
+        assertEquals("La fecha de nacimiento no puede ser futura.",
+                assertThrows(BusinessException.class, () -> service.registrar(fechaFutura)).getMessage());
+    }
+
+    @Test
+    void registrarCorreoDuplicadoDevuelve409() throws Exception {
+        Usuario usuario = usuarioRegistro();
+        when(usuariosDao.existeCorreo("ana.lopez@exampleclinic.test")).thenReturn(true);
+
+        BusinessException error = assertThrows(BusinessException.class, () -> service.registrar(usuario));
+        assertEquals(409, error.getHttpStatus());
+        assertEquals("Ya existe un usuario registrado con ese correo.", error.getMessage());
+        verify(usuariosDao, never()).registrarUsuario(any());
+    }
+
+    @Test
+    void registrarTraduceViolacionUnicaDeCorreoA409() throws Exception {
+        Usuario usuario = usuarioRegistro();
+        when(usuariosDao.existeCorreo("ana.lopez@exampleclinic.test")).thenReturn(false);
+        when(usuariosDao.existeDni("40111222")).thenReturn(false);
+        when(usuariosDao.registrarUsuario(usuario)).thenThrow(new SQLException(
+                "Violation of UNIQUE KEY constraint 'UQ_Usuarios_correo'.", "23000", 2627));
+
+        BusinessException error = assertThrows(BusinessException.class, () -> service.registrar(usuario));
+        assertEquals(409, error.getHttpStatus());
+        assertEquals("Ya existe un usuario registrado con ese correo.", error.getMessage());
+    }
+
+    @Test
+    void registrarUsuarioValidoPersisteComoTitular() throws Exception {
+        Usuario usuario = usuarioRegistro();
+        when(usuariosDao.existeCorreo("ana.lopez@exampleclinic.test")).thenReturn(false);
+        when(usuariosDao.existeDni("40111222")).thenReturn(false);
+        when(usuariosDao.registrarUsuario(usuario)).thenReturn(usuario);
+
+        Usuario creado = service.registrar(usuario);
+        assertEquals("titular", creado.getRol());
+        verify(usuariosDao).registrarUsuario(usuario);
+    }
+
+    private Usuario usuarioRegistro() {
+        Usuario usuario = new Usuario();
+        usuario.setNombre("Ana");
+        usuario.setApellido("Lopez");
+        usuario.setDni("40111222");
+        usuario.setCorreo("ana.lopez@exampleclinic.test");
+        usuario.setContrasena("ClaveSegura1");
+        usuario.setFechNac("1992-04-15");
+        usuario.setSexo("Femenino");
+        return usuario;
     }
 
     private void stubPerfilOk() throws SQLException {

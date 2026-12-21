@@ -12,12 +12,16 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import models.Usuario;
+import service.BusinessException;
+import service.UsuarioService;
 
 import java.io.IOException;
 
 @WebServlet("/Autentificacion")
 public class Autentificacion extends HttpServlet {
     private static final long serialVersionUID = 1L;
+
+    private final UsuarioService usuarioService = new UsuarioService();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -64,7 +68,6 @@ public class Autentificacion extends HttpServlet {
     private void registrarCliente(JsonObject datosJson, HttpServletRequest request, HttpServletResponse response)
             throws IOException {
 
-        UsuariosDao usersDao = new UsuariosDao();
         JsonObject jsonResponse = new JsonObject();
 
         String dni;
@@ -76,36 +79,30 @@ public class Autentificacion extends HttpServlet {
         String contrasena;
 
         try {
-            dni = datosJson.get("dni").getAsString();
-            correo = datosJson.get("correo").getAsString();
-            sexo = datosJson.get("genero").getAsString();
-            nombre = datosJson.get("nombre").getAsString();
-            apellido = datosJson.get("apellido").getAsString();
-            contrasena = datosJson.get("contrasena").getAsString();
-            fechNac = datosJson.get("fechaNac").getAsString();
+            dni = optional(datosJson, "dni");
+            correo = optional(datosJson, "correo");
+            sexo = optional(datosJson, "genero");
+            nombre = optional(datosJson, "nombre");
+            apellido = optional(datosJson, "apellido");
+            contrasena = optional(datosJson, "contrasena");
+            fechNac = optional(datosJson, "fechaNac");
         } catch (Exception e) {
             jsonResponse.addProperty("estado", false);
             jsonResponse.addProperty("mensaje", "Error al procesar los datos JSON.");
-            response.getWriter().write(jsonResponse.toString());
-            return;
-        }
-
-        if (contrasena == null || contrasena.length() < 8) {
-            jsonResponse.addProperty("estado", false);
-            jsonResponse.addProperty("mensaje", "La contraseña debe tener al menos 8 caracteres.");
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             response.getWriter().write(jsonResponse.toString());
             return;
         }
 
         Usuario usuarioReg = new Usuario(dni, nombre, apellido, correo, fechNac, sexo, contrasena);
         try {
-            if (usersDao.registrarUsuario(usuarioReg) != null) {
-                jsonResponse.addProperty("estado", true);
-                jsonResponse.addProperty("mensaje", "Usuario registrado correctamente.");
-            } else {
-                jsonResponse.addProperty("estado", false);
-                jsonResponse.addProperty("mensaje", "El usuario ya existe.");
-            }
+            usuarioService.registrar(usuarioReg);
+            jsonResponse.addProperty("estado", true);
+            jsonResponse.addProperty("mensaje", "Usuario registrado correctamente.");
+        } catch (BusinessException e) {
+            jsonResponse.addProperty("estado", false);
+            jsonResponse.addProperty("mensaje", e.getMessage());
+            response.setStatus(e.getHttpStatus());
         } catch (Exception e) {
             AppLog.error(Autentificacion.class, "Error al registrar usuario.", e);
             jsonResponse.addProperty("estado", false);
@@ -138,6 +135,8 @@ public class Autentificacion extends HttpServlet {
 
                 datos.addProperty("status", "success");
                 datos.addProperty("mensaje", "validacion Correcta");
+                datos.addProperty("rol", usuario.getRol());
+                datos.addProperty("redirect", usuario.isMedico() ? "AgendaMedica.jsp" : "GestionPacientes.jsp");
             } else {
                 datos.addProperty("status", "errorVALIDACION");
                 datos.addProperty("mensaje", "Credenciales Incorrectas");
@@ -150,5 +149,12 @@ public class Autentificacion extends HttpServlet {
         }
 
         response.getWriter().write(gson.toJson(datos));
+    }
+
+    private static String optional(JsonObject json, String key) {
+        if (!json.has(key) || json.get(key).isJsonNull()) {
+            return "";
+        }
+        return json.get(key).getAsString();
     }
 }

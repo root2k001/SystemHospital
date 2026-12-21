@@ -1,9 +1,12 @@
 package service;
 
+import configuraciones.PeruTime;
 import dao.UsuariosDao;
+import models.Usuario;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.util.Base64;
 import java.util.Locale;
 import java.util.Set;
@@ -26,14 +29,89 @@ public class UsuarioService {
     private static final BigDecimal ALTURA_MIN = new BigDecimal("0.40");
     private static final BigDecimal ALTURA_MAX = new BigDecimal("2.50");
 
+    private static final int NOMBRE_MAX = 100;
+    private static final int APELLIDO_MAX = 100;
+    private static final int CONTRASENA_MIN = 8;
+    private static final int CONTRASENA_MAX = 72;
+    private static final int GENERO_MAX = 20;
+
     private final UsuariosDao usuariosDao;
+    private final Clock clock;
 
     public UsuarioService() {
-        this(new UsuariosDao());
+        this(new UsuariosDao(), Clock.system(PeruTime.ZONE));
     }
 
     public UsuarioService(UsuariosDao usuariosDao) {
+        this(usuariosDao, Clock.system(PeruTime.ZONE));
+    }
+
+    public UsuarioService(UsuariosDao usuariosDao, Clock clock) {
         this.usuariosDao = usuariosDao;
+        this.clock = clock;
+    }
+
+    public Usuario registrar(Usuario usuario) throws SQLException, BusinessException {
+        if (usuario == null) {
+            throw new BusinessException(400, "Faltan datos obligatorios del usuario.");
+        }
+
+        String nombre = Validaciones.requerido(usuario.getNombre(), "El nombre es obligatorio.");
+        String apellido = Validaciones.requerido(usuario.getApellido(), "El apellido es obligatorio.");
+        String dni = Validaciones.dni(usuario.getDni());
+        String correo = Validaciones.correoObligatorio(usuario.getCorreo());
+        String contrasena = Validaciones.requerido(usuario.getContrasena(), "La contraseña es obligatoria.");
+        String fecha = Validaciones.fechaNacimientoOpcional(usuario.getFechNac(), clock);
+        String genero = usuario.getSexo() == null ? "" : usuario.getSexo().trim();
+
+        Validaciones.maxLength(nombre, NOMBRE_MAX, "El nombre es demasiado largo.");
+        Validaciones.maxLength(apellido, APELLIDO_MAX, "El apellido es demasiado largo.");
+        Validaciones.maxLength(genero, GENERO_MAX, "El género es demasiado largo.");
+        if (contrasena.length() < CONTRASENA_MIN) {
+            throw new BusinessException(400, "La contraseña debe tener al menos 8 caracteres.");
+        }
+        if (contrasena.length() > CONTRASENA_MAX) {
+            throw new BusinessException(400, "La contraseña es demasiado larga.");
+        }
+
+        usuario.setNombre(nombre);
+        usuario.setApellido(apellido);
+        usuario.setDni(dni);
+        usuario.setCorreo(correo);
+        usuario.setContrasena(contrasena);
+        usuario.setFechNac(fecha.isEmpty() ? null : fecha);
+        usuario.setSexo(genero.isEmpty() ? null : genero);
+        usuario.setRol("titular");
+        usuario.setDoctorId(null);
+
+        if (usuariosDao.existeCorreo(correo)) {
+            throw new BusinessException(409, "Ya existe un usuario registrado con ese correo.");
+        }
+        if (usuariosDao.existeDni(dni)) {
+            throw new BusinessException(409, "Ya existe un usuario registrado con ese DNI.");
+        }
+
+        try {
+            Usuario creado = usuariosDao.registrarUsuario(usuario);
+            if (creado == null) {
+                throw new BusinessException(409, "El usuario ya existe.");
+            }
+            return creado;
+        } catch (SQLException e) {
+            if (esViolacionUnicidad(e)) {
+                String message = e.getMessage() == null ? "" : e.getMessage();
+                if (message.contains("UQ_Usuarios_correo") || message.toLowerCase(Locale.ROOT).contains("correo")) {
+                    throw new BusinessException(409, "Ya existe un usuario registrado con ese correo.");
+                }
+                throw new BusinessException(409, "Ya existe un usuario registrado con ese DNI.");
+            }
+            throw e;
+        }
+    }
+
+    private boolean esViolacionUnicidad(SQLException e) {
+        int code = e.getErrorCode();
+        return code == 2601 || code == 2627;
     }
 
     public void actualizarDatos(int usuarioId, String correo, String altura, String peso, String tipoSangre)

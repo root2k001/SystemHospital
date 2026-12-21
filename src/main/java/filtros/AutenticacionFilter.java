@@ -16,7 +16,7 @@ import java.util.Collections;
 import java.util.Set;
 
 /**
- * Central session check for private pages and servlets.
+ * Central session check for private pages and servlets, with role separation.
  */
 public class AutenticacionFilter implements Filter {
 
@@ -26,6 +26,19 @@ public class AutenticacionFilter implements Filter {
             "/Register.jsp",
             "/index.jsp",
             "/Autentificacion"
+    );
+    private static final Set<String> DOCTOR_PATHS = Set.of(
+            "/AgendaMedica.jsp",
+            "/AgendaMedicaServlet"
+    );
+    private static final Set<String> TITULAR_PATHS = Set.of(
+            "/GestionPacientes.jsp",
+            "/MisCitas.jsp",
+            "/Pacientes.jsp",
+            "/AgendarCita.jsp",
+            "/CitasServlet",
+            "/GestionPacientesServlet",
+            "/ResenasServlet"
     );
 
     @Override
@@ -46,20 +59,43 @@ public class AutenticacionFilter implements Filter {
 
         HttpSession session = httpRequest.getSession(false);
         Usuario usuario = session == null ? null : (Usuario) session.getAttribute("usuarioLogeado");
-        if (usuario != null) {
-            chain.doFilter(request, response);
+        if (usuario == null) {
+            if (isPageRequest(path)) {
+                httpResponse.sendRedirect(httpRequest.getContextPath() + "/Login.jsp");
+                return;
+            }
+
+            httpResponse.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            httpResponse.setContentType("application/json");
+            httpResponse.setCharacterEncoding("UTF-8");
+            httpResponse.getWriter().write(GSON.toJson(Collections.singletonMap("error", "Sesión no activa.")));
             return;
         }
 
+        if (DOCTOR_PATHS.contains(path) && !usuario.isMedico()) {
+            denegarRol(httpRequest, httpResponse, path, "/GestionPacientes.jsp",
+                    "Esta sección es solo para médicos.");
+            return;
+        }
+        if (TITULAR_PATHS.contains(path) && usuario.isMedico()) {
+            denegarRol(httpRequest, httpResponse, path, "/AgendaMedica.jsp",
+                    "Esta sección es solo para titulares de cuenta.");
+            return;
+        }
+
+        chain.doFilter(request, response);
+    }
+
+    private void denegarRol(HttpServletRequest request, HttpServletResponse response, String path,
+                            String redirect, String mensaje) throws IOException {
         if (isPageRequest(path)) {
-            httpResponse.sendRedirect(httpRequest.getContextPath() + "/Login.jsp");
+            response.sendRedirect(request.getContextPath() + redirect);
             return;
         }
-
-        httpResponse.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        httpResponse.setContentType("application/json");
-        httpResponse.setCharacterEncoding("UTF-8");
-        httpResponse.getWriter().write(GSON.toJson(Collections.singletonMap("error", "Sesión no activa.")));
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write(GSON.toJson(Collections.singletonMap("error", mensaje)));
     }
 
     private boolean isPublic(String path) {

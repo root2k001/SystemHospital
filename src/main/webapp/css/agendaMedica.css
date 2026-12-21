@@ -1,0 +1,84 @@
+.agenda-medica-body {
+    margin: 0;
+    background: #F0F9FF;
+    font-family: 'Inter', sans-serif;
+    color: #1E293B;
+}
+
+.agenda-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 24px 32px;
+    background: #0F172A;
+    color: #F8FAFC;
+}
+
+.agenda-header h1 {
+    margin: 4px 0;
+    font-family: 'Poppins', sans-serif;
+    font-size: 1.4rem;
+}
+
+.agenda-header p { margin: 0; color: #CBD5E1; }
+.agenda-kicker {
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    font-size: .72rem;
+    color: #22D3EE !important;
+}
+
+.agenda-main { padding: 28px 32px 48px; }
+
+.btn-completar {
+    background: #0284C7;
+    color: #fff;
+    border: none;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.agenda-feedback {
+    margin-top: 16px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: .9rem;
+}
+.agenda-feedback.ok { background: rgba(16,185,129,.12); color: #047857; }
+.agenda-feedback.error { background: rgba(239,68,68,.12); color: #B91C1C; }
+
+.rating-box { display: flex; flex-direction: column; gap: 6px; min-width: 180px; }
+.rating-stars { display: flex; gap: 2px; }
+.rating-star {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1.1rem;
+    color: #CBD5E1;
+    padding: 0;
+}
+.rating-star.active, .rating-star:hover { color: #F59E0B; }
+.rating-comment {
+    width: 100%;
+    min-height: 42px;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    padding: 6px;
+    font-size: .75rem;
+    resize: vertical;
+}
+.rating-submit {
+    align-self: flex-start;
+    background: #0F172A;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: .72rem;
+    cursor: pointer;
+}
+.rating-done { font-size: .78rem; color: #0369A1; font-weight: 600; }

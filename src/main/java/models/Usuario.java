@@ -16,6 +16,8 @@ public class Usuario {
     String altura;
     String peso;
     String fotoPerfil;
+    String rol;
+    Integer doctorId;
 
     
     
@@ -147,4 +149,28 @@ public class Usuario {
 
     public String getFotoPerfil() { return fotoPerfil; }
     public void setFotoPerfil(String fotoPerfil) { this.fotoPerfil = fotoPerfil; }
+
+    public String getRol() {
+        return (rol == null || rol.isBlank()) ? "titular" : rol;
+    }
+
+    public void setRol(String rol) {
+        this.rol = rol;
+    }
+
+    public Integer getDoctorId() {
+        return doctorId;
+    }
+
+    public void setDoctorId(Integer doctorId) {
+        this.doctorId = doctorId;
+    }
+
+    public boolean isMedico() {
+        return "medico".equalsIgnoreCase(getRol());
+    }
+
+    public boolean isTitular() {
+        return !isMedico();
+    }
 }

@@ -289,6 +289,12 @@
                                 <p>El pago en l&iacute;nea es una simulaci&oacute;n. No se solicitan ni guardan datos de tarjeta.</p>
                             </div>
 
+                            <div class="motivo-field">
+                                <label for="motivo-consulta">Motivo de consulta <span class="required-mark">*</span></label>
+                                <textarea id="motivo-consulta" maxlength="250" required placeholder="Describe el motivo de la consulta"></textarea>
+                                <p class="motivo-hint">Campo obligatorio. Máximo 250 caracteres.</p>
+                            </div>
+
                             <div class="price-display">
                                 <div class="price-label">Total a pagar (incluye IGV 18%)</div>
                                 <div class="price-amount" id="price-amount">

@@ -82,7 +82,7 @@ class AutenticacionFilterTest {
     void usuarioAutenticadoContinuaLaCadena() throws Exception {
         when(request.getServletPath()).thenReturn("/CitasServlet");
         when(request.getSession(false)).thenReturn(session);
-        when(session.getAttribute("usuarioLogeado")).thenReturn(new Usuario());
+        when(session.getAttribute("usuarioLogeado")).thenReturn(titular());
 
         filter.doFilter(request, response, chain);
 
@@ -109,5 +109,88 @@ class AutenticacionFilterTest {
         when(request.getServletPath()).thenReturn("/js/agendarCita.js");
         filter.doFilter(request, response, chain);
         verify(chain, org.mockito.Mockito.times(2)).doFilter(request, response);
+    }
+
+    @Test
+    void titularNoPuedeAbrirAgendaMedicaJsp() throws Exception {
+        when(request.getServletPath()).thenReturn("/AgendaMedica.jsp");
+        when(request.getSession(false)).thenReturn(session);
+        when(session.getAttribute("usuarioLogeado")).thenReturn(titular());
+        when(request.getContextPath()).thenReturn("");
+
+        filter.doFilter(request, response, chain);
+
+        verify(response).sendRedirect("/GestionPacientes.jsp");
+        verify(chain, never()).doFilter(request, response);
+    }
+
+    @Test
+    void titularNoPuedeUsarAgendaMedicaServlet() throws Exception {
+        when(request.getServletPath()).thenReturn("/AgendaMedicaServlet");
+        when(request.getSession(false)).thenReturn(session);
+        when(session.getAttribute("usuarioLogeado")).thenReturn(titular());
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
+
+        filter.doFilter(request, response, chain);
+
+        verify(response).setStatus(HttpServletResponse.SC_FORBIDDEN);
+        verify(chain, never()).doFilter(request, response);
+        assertTrue(body.toString().contains("médicos"));
+    }
+
+    @Test
+    void medicoNoPuedeAbrirPortalDeTitular() throws Exception {
+        when(request.getServletPath()).thenReturn("/AgendarCita.jsp");
+        when(request.getSession(false)).thenReturn(session);
+        when(session.getAttribute("usuarioLogeado")).thenReturn(medico());
+        when(request.getContextPath()).thenReturn("");
+
+        filter.doFilter(request, response, chain);
+
+        verify(response).sendRedirect("/AgendaMedica.jsp");
+        verify(chain, never()).doFilter(request, response);
+    }
+
+    @Test
+    void medicoNoPuedeReservarNiCalificar() throws Exception {
+        when(request.getSession(false)).thenReturn(session);
+        when(session.getAttribute("usuarioLogeado")).thenReturn(medico());
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
+
+        when(request.getServletPath()).thenReturn("/CitasServlet");
+        filter.doFilter(request, response, chain);
+        verify(response).setStatus(HttpServletResponse.SC_FORBIDDEN);
+
+        when(request.getServletPath()).thenReturn("/ResenasServlet");
+        filter.doFilter(request, response, chain);
+        verify(response, org.mockito.Mockito.times(2)).setStatus(HttpServletResponse.SC_FORBIDDEN);
+        verify(chain, never()).doFilter(request, response);
+    }
+
+    @Test
+    void medicoPuedeAbrirSuAgenda() throws Exception {
+        when(request.getServletPath()).thenReturn("/AgendaMedicaServlet");
+        when(request.getSession(false)).thenReturn(session);
+        when(session.getAttribute("usuarioLogeado")).thenReturn(medico());
+
+        filter.doFilter(request, response, chain);
+
+        verify(chain).doFilter(request, response);
+        verify(response, never()).setStatus(HttpServletResponse.SC_FORBIDDEN);
+    }
+
+    private Usuario titular() {
+        Usuario usuario = new Usuario();
+        usuario.setId(7);
+        usuario.setRol("titular");
+        return usuario;
+    }
+
+    private Usuario medico() {
+        Usuario usuario = new Usuario();
+        usuario.setId(20);
+        usuario.setRol("medico");
+        usuario.setDoctorId(1);
+        return usuario;
     }
 }

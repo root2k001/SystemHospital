@@ -56,6 +56,7 @@
                         <th>Estado</th>
                         <th>Pago</th>
                         <th>Acción</th>
+                        <th>Calificación</th>
                     </tr>
                 </thead>
                 <tbody id="citas-tbody"></tbody>
@@ -219,6 +220,7 @@ function renderTabla(citas) {
         tr.appendChild(celdaBadge(c.estado || '—', badgeMap[estado] || ''));
         tr.appendChild(celdaBadge(estadoPago, pagoMap[String(estadoPago).toLowerCase()] || ''));
         tr.appendChild(celdaAcciones(c, estado));
+        tr.appendChild(celdaCalificacion(c, estado));
         tbody.appendChild(tr);
     });
 }
@@ -304,6 +306,84 @@ function celdaAcciones(c, estado) {
 
     td.appendChild(wrap);
     return td;
+}
+
+function celdaCalificacion(c, estado) {
+    var td = document.createElement('td');
+    if (estado !== 'completada') {
+        td.textContent = '—';
+        return td;
+    }
+    if (c.yaCalificada || c.resenaPuntuacion) {
+        var done = document.createElement('div');
+        done.className = 'rating-done';
+        var stars = '';
+        var score = Number(c.resenaPuntuacion || 0);
+        for (var i = 1; i <= 5; i++) stars += i <= score ? '★' : '☆';
+        done.textContent = stars + (c.resenaComentario ? ' · ' + c.resenaComentario : '');
+        td.appendChild(done);
+        return td;
+    }
+
+    var box = document.createElement('div');
+    box.className = 'rating-box';
+    var starsWrap = document.createElement('div');
+    starsWrap.className = 'rating-stars';
+    var selected = { value: 0 };
+    for (var n = 1; n <= 5; n++) {
+        (function(score) {
+            var star = document.createElement('button');
+            star.type = 'button';
+            star.className = 'rating-star';
+            star.textContent = '★';
+            star.setAttribute('aria-label', score + ' estrellas');
+            star.addEventListener('click', function() {
+                selected.value = score;
+                starsWrap.querySelectorAll('.rating-star').forEach(function(btn, idx) {
+                    btn.classList.toggle('active', idx < score);
+                });
+            });
+            starsWrap.appendChild(star);
+        })(n);
+    }
+    var comment = document.createElement('textarea');
+    comment.className = 'rating-comment';
+    comment.maxLength = 500;
+    comment.placeholder = 'Comentario opcional';
+    var submit = document.createElement('button');
+    submit.type = 'button';
+    submit.className = 'rating-submit';
+    submit.textContent = 'Enviar calificación';
+    submit.addEventListener('click', function() {
+        enviarCalificacion(c.id, selected.value, comment.value);
+    });
+    box.appendChild(starsWrap);
+    box.appendChild(comment);
+    box.appendChild(submit);
+    td.appendChild(box);
+    return td;
+}
+
+function enviarCalificacion(consultaId, puntuacion, comentario) {
+    if (!puntuacion) {
+        mostrarMensaje('Selecciona una puntuación de 1 a 5 estrellas.', 'error');
+        return;
+    }
+    fetch('ResenasServlet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ consultaId: consultaId, puntuacion: puntuacion, comentario: comentario })
+    })
+    .then(function(r) { return r.json().then(function(data) { return { ok: r.ok, data: data }; }); })
+    .then(function(result) {
+        if (result.data.estado) {
+            mostrarMensaje(result.data.mensaje, 'exito');
+            cargarCitas();
+        } else {
+            mostrarMensaje(result.data.mensaje || 'No se pudo registrar la calificación.', 'error');
+        }
+    })
+    .catch(function() { mostrarMensaje('Error de red al calificar.', 'error'); });
 }
 
 function cancelarCita(codigo) {
