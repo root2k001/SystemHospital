@@ -157,6 +157,29 @@ class UsuarioServiceTest {
     }
 
     @Test
+    void actualizaDatosClinicosSinPedirCorreo() throws Exception {
+        when(usuariosDao.actualizarDatosClinicos(1, "1.7", "70", "O+")).thenReturn(true);
+
+        UsuarioService.DatosClinicos datos = service.actualizarDatosClinicos(1, "70", "1.70", "o+");
+
+        assertEquals("70", datos.peso());
+        assertEquals("1.7", datos.altura());
+        assertEquals("O+", datos.tipoSangre());
+        verify(usuariosDao).actualizarDatosClinicos(1, "1.7", "70", "O+");
+        verify(usuariosDao, never()).actualizarPerfil(anyInt(), any(), any(), any(), any());
+    }
+
+    @Test
+    void rechazaDatosClinicosInvalidos() {
+        assertEquals(400, assertThrows(BusinessException.class,
+                () -> service.actualizarDatosClinicos(1, "1.9", "1.70", "O+")).getHttpStatus());
+        assertEquals(400, assertThrows(BusinessException.class,
+                () -> service.actualizarDatosClinicos(1, "70", "3.10", "O+")).getHttpStatus());
+        assertEquals(400, assertThrows(BusinessException.class,
+                () -> service.actualizarDatosClinicos(1, "70", "1.70", "Z+")).getHttpStatus());
+    }
+
+    @Test
     void registrarRechazaCamposObligatoriosYFormatosInvalidos() {
         Usuario vacio = usuarioRegistro();
         vacio.setNombre(" ");

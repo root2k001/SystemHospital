@@ -126,6 +126,9 @@
                 <option>Hermano(a)</option><option>Hijo</option><option>Otro</option>
             </select>
         </div>
+        <div class="labelcontainer"><label>DNI</label>
+            <input id="txtDniPac" type="text" name="dni" readonly>
+        </div>
         <div class="labelcontainer"><label>Correo Electrónico</label>
             <input id="txtCorreoPac" type="text" name="correo">
         </div>

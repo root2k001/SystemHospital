@@ -82,3 +82,58 @@
     cursor: pointer;
 }
 .rating-done { font-size: .78rem; color: #0369A1; font-weight: 600; }
+
+.btn-datos-clinicos {
+    background: #0F172A;
+    color: #fff;
+    border: none;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: .75rem;
+    font-weight: 600;
+    margin-right: 6px;
+}
+.btn-secondary-action {
+    background: #E2E8F0;
+    color: #0F172A;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+}
+.clinical-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 40;
+}
+.clinical-modal-overlay[hidden] { display: none; }
+.clinical-modal {
+    background: #fff;
+    width: min(420px, calc(100% - 32px));
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2);
+}
+.clinical-modal h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.clinical-modal p { margin: 0 0 14px; color: #64748B; font-size: .85rem; }
+.clinical-modal label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+    font-size: .82rem;
+    font-weight: 600;
+}
+.clinical-modal input, .clinical-modal select {
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-weight: 400;
+}
+.clinical-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }

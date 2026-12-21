@@ -58,6 +58,39 @@
         <p class="agenda-feedback" id="agenda-feedback" hidden></p>
     </main>
 
+    <div class="clinical-modal-overlay" id="clinical-modal-overlay" hidden>
+        <div class="clinical-modal" role="dialog" aria-labelledby="clinical-modal-title">
+            <h2 id="clinical-modal-title">Datos clínicos</h2>
+            <p id="clinical-modal-patient"></p>
+            <form id="clinical-form">
+                <input type="hidden" id="clinical-consulta-id">
+                <label>Peso (kg)
+                    <input type="text" id="clinical-peso" inputmode="decimal">
+                </label>
+                <label>Altura / talla (m)
+                    <input type="text" id="clinical-altura" inputmode="decimal">
+                </label>
+                <label>Tipo de sangre
+                    <select id="clinical-sangre">
+                        <option value="">Seleccione</option>
+                        <option value="A+">A+</option>
+                        <option value="A-">A-</option>
+                        <option value="B+">B+</option>
+                        <option value="B-">B-</option>
+                        <option value="AB+">AB+</option>
+                        <option value="AB-">AB-</option>
+                        <option value="O+">O+</option>
+                        <option value="O-">O-</option>
+                    </select>
+                </label>
+                <div class="clinical-modal-actions">
+                    <button type="button" class="btn-secondary-action" id="clinical-cancel">Cancelar</button>
+                    <button type="submit" class="btn-primary-action">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script src="js/domSafe.js"></script>
     <script src="js/agendaMedica.js"></script>
 </body>

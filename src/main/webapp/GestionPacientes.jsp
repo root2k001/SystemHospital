@@ -163,6 +163,7 @@
                                 <thead>
                                     <tr>
                                         <th>Nombre del Paciente</th>
+                                        <th>DNI</th>
                                         <th>Sexo</th>
                                         <th>Teléfono</th>
                                         <th>Motivo de Consulta</th>
@@ -267,6 +268,9 @@
                 <option>Padre</option><option>Madre</option><option>Conyugue</option>
                 <option>Hermano(a)</option><option>Hijo</option><option>Otro</option>
             </select>
+        </div>
+        <div class="labelcontainer"><label>DNI</label>
+            <input id="txtDniPac" type="text" name="dni" readonly>
         </div>
         <div class="labelcontainer"><label>Correo Electrónico</label>
             <input id="txtCorreoPac" type="text" name="correo">

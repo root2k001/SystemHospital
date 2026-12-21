@@ -36,6 +36,7 @@ public class GestionUsuarioServlet extends HttpServlet {
 
             switch (accion) {
                 case "actualizarDatos" -> actualizarDatos(jsonObject, request, response);
+                case "actualizarDatosClinicos" -> actualizarDatosClinicos(jsonObject, request, response);
                 case "cerrarSesion" -> cerrarSesion(request, response);
                 case "actualizarFoto" -> actualizarFoto(jsonObject, request, response);
                 default -> {
@@ -114,6 +115,68 @@ public class GestionUsuarioServlet extends HttpServlet {
             AppLog.error(GestionUsuarioServlet.class, "Error al actualizar perfil.", e);
             jsonResponse.addProperty("status", false);
             jsonResponse.addProperty("mensaje", "Error al procesar los datos enviados.");
+            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+        }
+        response.getWriter().write(jsonResponse.toString());
+    }
+
+    private void actualizarDatosClinicos(JsonObject jsonObject, HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        HttpSession session = request.getSession(false);
+        JsonObject jsonResponse = new JsonObject();
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+
+        Usuario usuario = session == null ? null : (Usuario) session.getAttribute("usuarioLogeado");
+        if (usuario == null) {
+            jsonResponse.addProperty("status", false);
+            jsonResponse.addProperty("mensaje", "La sesión expiró. Vuelve a iniciar sesión.");
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.getWriter().write(jsonResponse.toString());
+            return;
+        }
+        if (usuario.isMedico()) {
+            jsonResponse.addProperty("status", false);
+            jsonResponse.addProperty("mensaje", "Esta acción es solo para titulares de cuenta.");
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.getWriter().write(jsonResponse.toString());
+            return;
+        }
+
+        try {
+            String peso = jsonObject.has("peso") ? jsonObject.get("peso").getAsString() : "";
+            String altura = jsonObject.has("altura") ? jsonObject.get("altura").getAsString() : "";
+            String tipoSangre = jsonObject.has("tipoSangre") ? jsonObject.get("tipoSangre").getAsString() : "";
+            if (peso == null || peso.isBlank()) {
+                peso = usuario.getPeso() == null ? "" : usuario.getPeso();
+            }
+            if (altura == null || altura.isBlank()) {
+                altura = usuario.getAltura() == null ? "" : usuario.getAltura();
+            }
+            if (tipoSangre == null || tipoSangre.isBlank()) {
+                tipoSangre = usuario.getTipoDeSangre() == null ? "" : usuario.getTipoDeSangre();
+            }
+
+            UsuarioService.DatosClinicos guardados = usuarioService.actualizarDatosClinicos(
+                    usuario.getId(), peso, altura, tipoSangre);
+            usuario.setPeso(guardados.peso());
+            usuario.setAltura(guardados.altura());
+            usuario.setTipoDeSangre(guardados.tipoSangre());
+            session.setAttribute("usuarioLogeado", usuario);
+
+            jsonResponse.addProperty("status", true);
+            jsonResponse.addProperty("mensaje", "Datos clínicos actualizados.");
+            jsonResponse.addProperty("peso", guardados.peso());
+            jsonResponse.addProperty("altura", guardados.altura());
+            jsonResponse.addProperty("tipoDeSangre", guardados.tipoSangre());
+        } catch (BusinessException e) {
+            jsonResponse.addProperty("status", false);
+            jsonResponse.addProperty("mensaje", e.getMessage());
+            response.setStatus(e.getHttpStatus());
+        } catch (Exception e) {
+            AppLog.error(GestionUsuarioServlet.class, "Error al actualizar datos clínicos.", e);
+            jsonResponse.addProperty("status", false);
+            jsonResponse.addProperty("mensaje", "Error al procesar los datos clínicos.");
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         }
         response.getWriter().write(jsonResponse.toString());

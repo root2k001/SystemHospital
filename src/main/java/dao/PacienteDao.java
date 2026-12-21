@@ -88,6 +88,7 @@ public class PacienteDao {
                     paciente.put("motivo", rs.getString("Motivo_consulta"));
                     paciente.put("parentesco", rs.getString("Parentesco"));
                     paciente.put("DNI", rs.getString("DNI"));
+                    paciente.put("dni", rs.getString("DNI"));
                     paciente.put("apellidoPat", rs.getString("ApellidoPat"));
                     paciente.put("apellidoMat", rs.getString("ApellidoMat"));
                     paciente.put("correo", rs.getString("Correo"));
@@ -148,7 +149,8 @@ public class PacienteDao {
 
     public Paciente buscarPorDni(String dni) throws SQLException {
         String sql = "SELECT ID, Parentesco, DNI, Genero, ApellidoPat, ApellidoMat, Nombre, "
-                + "FechaNacimiento, Correo, Telefono, Direccion, Motivo_consulta, usuario_id, activo "
+                + "FechaNacimiento, Correo, Telefono, Direccion, Motivo_consulta, usuario_id, activo, "
+                + "peso, altura, Tipo_de_Sangre "
                 + "FROM Pacientes WHERE DNI = ?";
         try (Connection con = SqlServerConexion.conectar();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -164,7 +166,8 @@ public class PacienteDao {
 
     public Paciente buscarPorDniYUsuario(String dni, int usuarioId) throws SQLException {
         String sql = "SELECT ID, Parentesco, DNI, Genero, ApellidoPat, ApellidoMat, Nombre, "
-                + "FechaNacimiento, Correo, Telefono, Direccion, Motivo_consulta, usuario_id, activo "
+                + "FechaNacimiento, Correo, Telefono, Direccion, Motivo_consulta, usuario_id, activo, "
+                + "peso, altura, Tipo_de_Sangre "
                 + "FROM Pacientes WHERE DNI = ? AND usuario_id = ?";
         try (Connection con = SqlServerConexion.conectar();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -195,7 +198,53 @@ public class PacienteDao {
         paciente.setConsulta(rs.getString("Motivo_consulta"));
         paciente.setusuarioId(rs.getInt("usuario_id"));
         paciente.setActivo(rs.getBoolean("activo"));
+        paciente.setPeso(decimalAsString(rs, "peso"));
+        paciente.setAltura(decimalAsString(rs, "altura"));
+        paciente.setTipoDeSangre(rs.getString("Tipo_de_Sangre"));
         return paciente;
+    }
+
+    public Paciente buscarPorId(int pacienteId) throws SQLException {
+        String sql = "SELECT ID, Parentesco, DNI, Genero, ApellidoPat, ApellidoMat, Nombre, "
+                + "FechaNacimiento, Correo, Telefono, Direccion, Motivo_consulta, usuario_id, activo, "
+                + "peso, altura, Tipo_de_Sangre "
+                + "FROM Pacientes WHERE ID = ?";
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, pacienteId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                return mapPaciente(rs);
+            }
+        }
+    }
+
+    public boolean actualizarDatosClinicos(int pacienteId, String peso, String altura, String tipoSangre)
+            throws SQLException {
+        String sql = "UPDATE Pacientes SET peso = ?, altura = ?, Tipo_de_Sangre = ? WHERE ID = ? AND activo = 1";
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            setNullableDecimal(ps, 1, peso);
+            setNullableDecimal(ps, 2, altura);
+            ps.setString(3, emptyToNull(tipoSangre));
+            ps.setInt(4, pacienteId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    private static String decimalAsString(ResultSet rs, String column) throws SQLException {
+        Object value = rs.getObject(column);
+        return value == null ? null : String.valueOf(rs.getDouble(column));
+    }
+
+    private static void setNullableDecimal(PreparedStatement ps, int index, String value) throws SQLException {
+        if (value == null || value.isBlank()) {
+            ps.setObject(index, null);
+            return;
+        }
+        ps.setBigDecimal(index, new java.math.BigDecimal(value.trim()));
     }
 
     private static void bindPaciente(PreparedStatement ps, Paciente paciente) throws SQLException {

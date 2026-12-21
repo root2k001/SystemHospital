@@ -20,6 +20,9 @@
     usuarioJs.put("correo", usuario.getCorreo() != null ? usuario.getCorreo() : "");
     usuarioJs.put("dni", usuario.getDni() != null ? usuario.getDni() : "");
     usuarioJs.put("sexo", usuario.getSexo() != null ? usuario.getSexo() : "");
+    usuarioJs.put("peso", usuario.getPeso() != null ? usuario.getPeso() : "");
+    usuarioJs.put("altura", usuario.getAltura() != null ? usuario.getAltura() : "");
+    usuarioJs.put("tipoDeSangre", usuario.getTipoDeSangre() != null ? usuario.getTipoDeSangre() : "");
 %>
 
 <!DOCTYPE html>
@@ -140,6 +143,38 @@
                                 Selecciona el paciente
                             </h3>
                             <div class="paciente-list" id="pacientes-list"></div>
+                        </div>
+                    </div>
+
+                    <div class="motivo-field" id="motivo-paso1" hidden>
+                        <label for="motivo-consulta">Motivo de consulta <span class="required-mark">*</span></label>
+                        <textarea id="motivo-consulta" maxlength="250" required placeholder="Describe el motivo de la consulta"></textarea>
+                        <p class="motivo-hint">Campo obligatorio. Máximo 250 caracteres.</p>
+                    </div>
+
+                    <div class="clinical-optional" id="clinical-optional" hidden>
+                        <h3>Datos cl&iacute;nicos opcionales</h3>
+                        <p>Si falta peso, altura o tipo de sangre, puedes completarlos ahora. No son obligatorios para continuar.</p>
+                        <div class="clinical-grid">
+                            <label>Peso (kg)
+                                <input type="text" id="clinico-peso" inputmode="decimal" placeholder="Ej: 70">
+                            </label>
+                            <label>Altura / talla (m)
+                                <input type="text" id="clinico-altura" inputmode="decimal" placeholder="Ej: 1.70">
+                            </label>
+                            <label>Tipo de sangre
+                                <select id="clinico-sangre">
+                                    <option value="">Seleccione</option>
+                                    <option value="A+">A+</option>
+                                    <option value="A-">A-</option>
+                                    <option value="B+">B+</option>
+                                    <option value="B-">B-</option>
+                                    <option value="AB+">AB+</option>
+                                    <option value="AB-">AB-</option>
+                                    <option value="O+">O+</option>
+                                    <option value="O-">O-</option>
+                                </select>
+                            </label>
                         </div>
                     </div>
 
@@ -287,12 +322,6 @@
                             <div class="payment-card-header">
                                 <h3>&#128179; Pago de Consulta</h3>
                                 <p>El pago en l&iacute;nea es una simulaci&oacute;n. No se solicitan ni guardan datos de tarjeta.</p>
-                            </div>
-
-                            <div class="motivo-field">
-                                <label for="motivo-consulta">Motivo de consulta <span class="required-mark">*</span></label>
-                                <textarea id="motivo-consulta" maxlength="250" required placeholder="Describe el motivo de la consulta"></textarea>
-                                <p class="motivo-hint">Campo obligatorio. Máximo 250 caracteres.</p>
                             </div>
 
                             <div class="price-display">

@@ -145,6 +145,34 @@ public class UsuarioService {
         }
     }
 
+    public DatosClinicos actualizarDatosClinicos(int usuarioId, String peso, String altura, String tipoSangre)
+            throws SQLException, BusinessException {
+        DatosClinicos normalizados = normalizarDatosClinicos(peso, altura, tipoSangre);
+        boolean actualizado = usuariosDao.actualizarDatosClinicos(
+                usuarioId,
+                normalizados.altura(),
+                normalizados.peso(),
+                normalizados.tipoSangre().isEmpty() ? null : normalizados.tipoSangre());
+        if (!actualizado) {
+            throw new BusinessException(500, "No se actualizaron los datos clínicos.");
+        }
+        return normalizados;
+    }
+
+    public DatosClinicos normalizarDatosClinicos(String peso, String altura, String tipoSangre)
+            throws BusinessException {
+        String pesoNorm = normalizeDecimal(peso, "peso", PESO_MIN, PESO_MAX);
+        String alturaNorm = normalizeDecimal(altura, "altura", ALTURA_MIN, ALTURA_MAX);
+        String sangreNorm = tipoSangre == null ? "" : tipoSangre.trim().toUpperCase(Locale.ROOT);
+        if (!sangreNorm.isEmpty() && !TIPOS_SANGRE.contains(sangreNorm)) {
+            throw new BusinessException(400, "El tipo de sangre no es válido.");
+        }
+        return new DatosClinicos(pesoNorm, alturaNorm, sangreNorm);
+    }
+
+    public record DatosClinicos(String peso, String altura, String tipoSangre) {
+    }
+
     public String actualizarFoto(int usuarioId, String foto) throws SQLException, BusinessException {
         String validada = validarFoto(foto);
         boolean ok = usuariosDao.actualizarFoto(usuarioId, validada);
