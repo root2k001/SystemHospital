@@ -2,8 +2,10 @@ package service;
 
 import dao.ConsultaDao;
 import dao.DoctorDao;
+import dao.PacienteDao;
 import models.Consulta;
 import models.Doctor;
+import models.Paciente;
 import models.Usuario;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,13 +50,15 @@ class CitaServiceTest {
     private ConsultaDao consultaDao;
     @Mock
     private DoctorDao doctorDao;
+    @Mock
+    private PacienteDao pacienteDao;
 
     private CitaService service;
     private Usuario usuario;
 
     @BeforeEach
     void setUp() {
-        service = new CitaService(consultaDao, doctorDao, LIMA_MORNING);
+        service = new CitaService(consultaDao, doctorDao, pacienteDao, LIMA_MORNING);
         usuario = new Usuario();
         usuario.setId(7);
         usuario.setNombre("Ana");
@@ -89,7 +93,7 @@ class CitaServiceTest {
     @Test
     void despuesDeLas19EnLimaAunPermiteCitaFuturaDelMismoDiaAunqueUtcSeaElDiaSiguiente()
             throws Exception {
-        service = new CitaService(consultaDao, doctorDao, AFTER_19_LIMA);
+        service = new CitaService(consultaDao, doctorDao, pacienteDao, AFTER_19_LIMA);
         stubReservaExitosa("2026-12-20", "21:00", "Domingo");
 
         CitaService.ReservaRequest request = reservaBase();
@@ -107,7 +111,7 @@ class CitaServiceTest {
 
     @Test
     void despuesDeLas19EnLimaRechazaHoraYaPasadaDelMismoDia() {
-        service = new CitaService(consultaDao, doctorDao, AFTER_19_LIMA);
+        service = new CitaService(consultaDao, doctorDao, pacienteDao, AFTER_19_LIMA);
         CitaService.ReservaRequest request = reservaBase();
         request.fecha = "2026-12-20";
         request.hora = "19:00";
@@ -326,6 +330,39 @@ class CitaServiceTest {
         assertEquals(409, error.getHttpStatus());
         assertEquals("Este paciente ya tiene una cita programada a las 08:00 con el Dr. Mateo Ríos.",
                 error.getMessage());
+        verify(consultaDao, never()).registrarCita(any());
+    }
+
+    @Test
+    void reservaTitularConDniYaUsadoPorOtraCuentaDevuelveErrorDeNegocio() throws Exception {
+        stubDoctorYAgenda("2026-12-22", "08:00", "Martes");
+        when(consultaDao.obtenerOCrearPacienteTitular(usuario)).thenThrow(new SQLException(
+                "Violation of UNIQUE KEY constraint 'UQ_Pacientes_DNI'. Cannot insert duplicate key in object 'dbo.Pacientes'.",
+                "23000",
+                2627));
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.reservar(usuario, reservaBase()));
+        assertEquals(409, error.getHttpStatus());
+        assertEquals(CitaService.DNI_OCUPADO_RESERVA, error.getMessage());
+        assertFalse(error.getMessage().toLowerCase().contains("ana"));
+        verify(consultaDao, never()).registrarCita(any());
+    }
+
+    @Test
+    void reservaTitularRechazaDniYaRegistradoComoPacienteDeOtraCuenta() throws Exception {
+        stubDoctorYAgenda("2026-12-22", "08:00", "Martes");
+        Paciente ajeno = new Paciente();
+        ajeno.setDni("40111222");
+        ajeno.setUsuarioId(99);
+        ajeno.setActivo(true);
+        when(pacienteDao.buscarPorDni("40111222")).thenReturn(ajeno);
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.reservar(usuario, reservaBase()));
+        assertEquals(409, error.getHttpStatus());
+        assertEquals(CitaService.DNI_OCUPADO_RESERVA, error.getMessage());
+        verify(consultaDao, never()).obtenerOCrearPacienteTitular(usuario);
         verify(consultaDao, never()).registrarCita(any());
     }
 

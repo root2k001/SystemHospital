@@ -317,9 +317,9 @@ function guardarDatosClinicosOpcionales() {
                 return false;
             }
             window.LUMED_USUARIO = window.LUMED_USUARIO || {};
-            window.LUMED_USUARIO.peso = data.peso || pesoVal;
-            window.LUMED_USUARIO.altura = data.altura || alturaVal;
-            window.LUMED_USUARIO.tipoDeSangre = data.tipoDeSangre || sangreVal;
+            window.LUMED_USUARIO.peso = data.peso != null ? data.peso : pesoVal;
+            window.LUMED_USUARIO.altura = data.altura != null ? data.altura : alturaVal;
+            window.LUMED_USUARIO.tipoDeSangre = data.tipoDeSangre != null ? data.tipoDeSangre : sangreVal;
             return true;
         })
         .catch(function() {
