@@ -159,6 +159,91 @@ public class UsuarioService {
         return normalizados;
     }
 
+    /**
+     * Optional booking update: a blank field means "leave the stored value unchanged".
+     */
+    public DatosClinicos actualizarDatosClinicosOpcionales(int usuarioId, String peso, String altura, String tipoSangre)
+            throws SQLException, BusinessException {
+        boolean actualizarPeso = peso != null && !peso.isBlank();
+        boolean actualizarAltura = altura != null && !altura.isBlank();
+        boolean actualizarSangre = tipoSangre != null && !tipoSangre.isBlank();
+
+        String pesoNorm = actualizarPeso ? normalizeDecimal(peso, "peso", PESO_MIN, PESO_MAX) : null;
+        String alturaNorm = actualizarAltura ? normalizeDecimal(altura, "altura", ALTURA_MIN, ALTURA_MAX) : null;
+        String sangreNorm = null;
+        if (actualizarSangre) {
+            sangreNorm = tipoSangre.trim().toUpperCase(Locale.ROOT);
+            if (!TIPOS_SANGRE.contains(sangreNorm)) {
+                throw new BusinessException(400, "El tipo de sangre no es válido.");
+            }
+        }
+
+        if (actualizarPeso || actualizarAltura || actualizarSangre) {
+            boolean actualizado = usuariosDao.actualizarDatosClinicosParcial(
+                    usuarioId,
+                    actualizarPeso, pesoNorm,
+                    actualizarAltura, alturaNorm,
+                    actualizarSangre, sangreNorm);
+            if (!actualizado) {
+                throw new BusinessException(500, "No se actualizaron los datos clínicos.");
+            }
+        }
+        return datosClinicosAlmacenados(usuarioId);
+    }
+
+    public Usuario actualizarPerfilParcial(int usuarioId, String correo,
+                                          boolean actualizarPeso, String peso,
+                                          boolean actualizarAltura, String altura,
+                                          boolean actualizarSangre, String tipoSangre)
+            throws SQLException, BusinessException {
+        String correoNorm = correo == null ? "" : correo.trim();
+        if (correoNorm.isEmpty() || !CORREO.matcher(correoNorm).matches()) {
+            throw new BusinessException(400, "El correo no es válido.");
+        }
+        if (usuariosDao.existeOtroUsuarioConCorreo(usuarioId, correoNorm)) {
+            throw new BusinessException(409, "Ya existe otro usuario utilizando ese correo.");
+        }
+
+        String pesoNorm = actualizarPeso ? normalizeDecimal(peso, "peso", PESO_MIN, PESO_MAX) : null;
+        String alturaNorm = actualizarAltura ? normalizeDecimal(altura, "altura", ALTURA_MIN, ALTURA_MAX) : null;
+        String sangreNorm = null;
+        if (actualizarSangre) {
+            sangreNorm = tipoSangre == null ? "" : tipoSangre.trim().toUpperCase(Locale.ROOT);
+            if (!sangreNorm.isEmpty() && !TIPOS_SANGRE.contains(sangreNorm)) {
+                throw new BusinessException(400, "El tipo de sangre no es válido.");
+            }
+        }
+
+        boolean actualizado = usuariosDao.actualizarPerfilParcial(
+                usuarioId, correoNorm,
+                actualizarPeso, pesoNorm,
+                actualizarAltura, alturaNorm,
+                actualizarSangre, sangreNorm == null || sangreNorm.isEmpty() ? null : sangreNorm);
+        if (!actualizado) {
+            throw new BusinessException(500, "No se actualizaron los datos.");
+        }
+        Usuario fresco = usuariosDao.obtenerPorId(usuarioId);
+        if (fresco == null) {
+            throw new BusinessException(500, "No se actualizaron los datos.");
+        }
+        return fresco;
+    }
+
+    public Usuario obtenerPorId(int usuarioId) throws SQLException {
+        return usuariosDao.obtenerPorId(usuarioId);
+    }
+
+    private DatosClinicos datosClinicosAlmacenados(int usuarioId) throws SQLException, BusinessException {
+        Usuario fresco = usuariosDao.obtenerPorId(usuarioId);
+        if (fresco == null) {
+            throw new BusinessException(500, "No se actualizaron los datos clínicos.");
+        }
+        return new DatosClinicos(
+                fresco.getPeso() == null ? "" : fresco.getPeso(),
+                fresco.getAltura() == null ? "" : fresco.getAltura(),
+                fresco.getTipoDeSangre() == null ? "" : fresco.getTipoDeSangre());
+    }
+
     public DatosClinicos normalizarDatosClinicos(String peso, String altura, String tipoSangre)
             throws BusinessException {
         String pesoNorm = normalizeDecimal(peso, "peso", PESO_MIN, PESO_MAX);

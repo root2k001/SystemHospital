@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -154,6 +155,71 @@ class UsuarioServiceTest {
         BusinessException error = assertThrows(BusinessException.class,
                 () -> service.actualizarDatos(1, "ana@exampleclinic.test", "1.70", "70", "O+"));
         assertEquals(500, error.getHttpStatus());
+    }
+
+    @Test
+    void datosClinicosOpcionalesEnBlancoNoPisanColumnasExistentes() throws Exception {
+        Usuario almacenado = new Usuario();
+        almacenado.setId(1);
+        almacenado.setPeso("70");
+        almacenado.setAltura("1.75");
+        almacenado.setTipoDeSangre("O+");
+        when(usuariosDao.actualizarDatosClinicosParcial(eq(1), eq(false), isNull(), eq(true), eq("1.75"), eq(false), isNull()))
+                .thenReturn(true);
+        when(usuariosDao.obtenerPorId(1)).thenReturn(almacenado);
+
+        UsuarioService.DatosClinicos datos = service.actualizarDatosClinicosOpcionales(1, "", "1.75", "");
+
+        assertEquals("70", datos.peso());
+        assertEquals("1.75", datos.altura());
+        assertEquals("O+", datos.tipoSangre());
+        verify(usuariosDao, never()).actualizarDatosClinicos(anyInt(), any(), any(), any());
+        verify(usuariosDao).actualizarDatosClinicosParcial(1, false, null, true, "1.75", false, null);
+    }
+
+    @Test
+    void perfilParcialSoloActualizaCamposEnviados() throws Exception {
+        Usuario almacenado = new Usuario();
+        almacenado.setId(1);
+        almacenado.setCorreo("ana.nueva@exampleclinic.test");
+        almacenado.setPeso("71");
+        almacenado.setAltura("1.68");
+        almacenado.setTipoDeSangre("B+");
+        when(usuariosDao.existeOtroUsuarioConCorreo(1, "ana.nueva@exampleclinic.test")).thenReturn(false);
+        when(usuariosDao.actualizarPerfilParcial(
+                eq(1), eq("ana.nueva@exampleclinic.test"),
+                eq(false), isNull(), eq(false), isNull(), eq(false), isNull())).thenReturn(true);
+        when(usuariosDao.obtenerPorId(1)).thenReturn(almacenado);
+
+        Usuario actualizado = service.actualizarPerfilParcial(
+                1, "ana.nueva@exampleclinic.test",
+                false, null, false, null, false, null);
+
+        assertEquals("71", actualizado.getPeso());
+        assertEquals("B+", actualizado.getTipoDeSangre());
+        verify(usuariosDao, never()).actualizarPerfil(anyInt(), any(), any(), any(), any());
+    }
+
+    @Test
+    void perfilParcialPermiteBorrarPeso() throws Exception {
+        Usuario almacenado = new Usuario();
+        almacenado.setId(1);
+        almacenado.setCorreo("ana@exampleclinic.test");
+        almacenado.setPeso(null);
+        almacenado.setAltura("1.70");
+        almacenado.setTipoDeSangre("O+");
+        when(usuariosDao.existeOtroUsuarioConCorreo(1, "ana@exampleclinic.test")).thenReturn(false);
+        when(usuariosDao.actualizarPerfilParcial(
+                eq(1), eq("ana@exampleclinic.test"),
+                eq(true), eq(""), eq(false), isNull(), eq(false), isNull())).thenReturn(true);
+        when(usuariosDao.obtenerPorId(1)).thenReturn(almacenado);
+
+        Usuario actualizado = service.actualizarPerfilParcial(
+                1, "ana@exampleclinic.test",
+                true, "", false, null, false, null);
+
+        assertEquals(null, actualizado.getPeso());
+        verify(usuariosDao).actualizarPerfilParcial(1, "ana@exampleclinic.test", true, "", false, null, false, null);
     }
 
     @Test

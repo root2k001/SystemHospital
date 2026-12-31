@@ -187,6 +187,74 @@ public class UsuariosDao {
         }
     }
 
+    /**
+     * Updates only the clinical columns whose flags are true. Other columns stay as stored,
+     * so a concurrent writer of a different field is not overwritten.
+     */
+    public boolean actualizarDatosClinicosParcial(int idUsuario,
+                                                 boolean actualizarPeso, String peso,
+                                                 boolean actualizarAltura, String altura,
+                                                 boolean actualizarSangre, String tipoSangre)
+            throws SQLException {
+        if (!actualizarPeso && !actualizarAltura && !actualizarSangre) {
+            return obtenerPorId(idUsuario) != null;
+        }
+        String sql = "UPDATE Usuarios SET "
+                + "peso = CASE WHEN ? = 1 THEN ? ELSE peso END, "
+                + "Altura = CASE WHEN ? = 1 THEN ? ELSE Altura END, "
+                + "Tipo_de_sangre = CASE WHEN ? = 1 THEN ? ELSE Tipo_de_sangre END "
+                + "WHERE ID = ?";
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            bindPartialDecimal(ps, 1, 2, actualizarPeso, peso);
+            bindPartialDecimal(ps, 3, 4, actualizarAltura, altura);
+            ps.setInt(5, actualizarSangre ? 1 : 0);
+            if (!actualizarSangre || tipoSangre == null || tipoSangre.isBlank()) {
+                ps.setObject(6, null);
+            } else {
+                ps.setString(6, tipoSangre);
+            }
+            ps.setInt(7, idUsuario);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public boolean actualizarPerfilParcial(int idUsuario, String correo,
+                                          boolean actualizarPeso, String peso,
+                                          boolean actualizarAltura, String altura,
+                                          boolean actualizarSangre, String tipoSangre)
+            throws SQLException {
+        String sql = "UPDATE Usuarios SET correo = ?, "
+                + "peso = CASE WHEN ? = 1 THEN ? ELSE peso END, "
+                + "Altura = CASE WHEN ? = 1 THEN ? ELSE Altura END, "
+                + "Tipo_de_sangre = CASE WHEN ? = 1 THEN ? ELSE Tipo_de_sangre END "
+                + "WHERE ID = ?";
+        try (Connection con = SqlServerConexion.conectar();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, correo);
+            bindPartialDecimal(ps, 2, 3, actualizarPeso, peso);
+            bindPartialDecimal(ps, 4, 5, actualizarAltura, altura);
+            ps.setInt(6, actualizarSangre ? 1 : 0);
+            if (!actualizarSangre || tipoSangre == null || tipoSangre.isBlank()) {
+                ps.setObject(7, null);
+            } else {
+                ps.setString(7, tipoSangre);
+            }
+            ps.setInt(8, idUsuario);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    private static void bindPartialDecimal(PreparedStatement ps, int flagIndex, int valueIndex,
+                                           boolean actualizar, String value) throws SQLException {
+        ps.setInt(flagIndex, actualizar ? 1 : 0);
+        if (!actualizar) {
+            ps.setObject(valueIndex, null);
+            return;
+        }
+        setNullableDecimal(ps, valueIndex, value);
+    }
+
     public boolean actualizarFoto(int idUsuario, String fotoBase64) throws SQLException {
         String sql = "UPDATE Usuarios SET foto_perfil = ? WHERE ID = ?";
         try (Connection con = SqlServerConexion.conectar();

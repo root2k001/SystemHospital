@@ -2,6 +2,7 @@ package service;
 
 import dao.ConsultaDao;
 import dao.PacienteDao;
+import dao.UsuariosDao;
 import models.Paciente;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,12 +32,14 @@ class PacienteServiceTest {
     private PacienteDao pacienteDao;
     @Mock
     private ConsultaDao consultaDao;
+    @Mock
+    private UsuariosDao usuariosDao;
 
     private PacienteService service;
 
     @BeforeEach
     void setUp() {
-        service = new PacienteService(pacienteDao, consultaDao, CLOCK);
+        service = new PacienteService(pacienteDao, consultaDao, usuariosDao, CLOCK);
     }
 
     @Test
@@ -174,6 +177,37 @@ class PacienteServiceTest {
                 () -> service.eliminar(DNI_TITULAR, 7, DNI_TITULAR));
         assertEquals(409, error.getHttpStatus());
         verify(pacienteDao, never()).archivarPaciente(DNI_TITULAR, 7);
+    }
+
+    @Test
+    void registrarRechazaDniQuePerteneceAOtraCuenta() throws Exception {
+        Paciente paciente = paciente();
+        when(usuariosDao.existeDni("40555666")).thenReturn(true);
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.registrar(paciente, DNI_TITULAR));
+        assertEquals(409, error.getHttpStatus());
+        assertEquals("No se puede registrar un familiar con ese DNI.", error.getMessage());
+        verify(pacienteDao, never()).agregarPaciente(paciente);
+        verify(pacienteDao, never()).reactivarYVincular(paciente);
+    }
+
+    @Test
+    void registrarNoReasignaFamiliarArchivadoDeOtraCuenta() throws Exception {
+        Paciente archivadoAjeno = paciente();
+        archivadoAjeno.setActivo(false);
+        archivadoAjeno.setusuarioId(99);
+        archivadoAjeno.setParentesco("Padre");
+        when(usuariosDao.existeDni("40555666")).thenReturn(false);
+        when(pacienteDao.buscarPorDni("40555666")).thenReturn(archivadoAjeno);
+
+        Paciente nuevo = paciente();
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> service.registrar(nuevo, DNI_TITULAR));
+        assertEquals(409, error.getHttpStatus());
+        assertEquals("No se puede registrar un familiar con ese DNI.", error.getMessage());
+        verify(pacienteDao, never()).reactivarYVincular(nuevo);
+        verify(pacienteDao, never()).agregarPaciente(nuevo);
     }
 
     @Test

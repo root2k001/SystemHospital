@@ -176,7 +176,15 @@ function cerrarSesion() {
 }
 
 /* === PERFIL POPUP === */
+var _perfilOriginal = { correo: '', peso: '', altura: '', tipoSangre: '' };
+
 function openPerfilPopup() {
+    _perfilOriginal = {
+        correo: document.getElementById('pop-correo').value,
+        peso: document.getElementById('pop-peso').value,
+        altura: document.getElementById('pop-altura').value,
+        tipoSangre: document.getElementById('pop-sangre').value
+    };
     document.getElementById('perfil-popup-overlay').classList.add('open');
 }
 function closePerfilPopup() {
@@ -220,12 +228,16 @@ function guardarPerfil(event) {
     var tipoSangre = document.getElementById('pop-sangre').value;
 
     var promises = [];
+    var payload = { accion: 'actualizarDatos', correo: correo };
+    if (peso !== _perfilOriginal.peso) payload.peso = peso;
+    if (altura !== _perfilOriginal.altura) payload.altura = altura;
+    if (tipoSangre !== _perfilOriginal.tipoSangre) payload.tipoSangre = tipoSangre;
 
     promises.push(
         fetch('GestionUsuarioServlet', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ accion: 'actualizarDatos', correo: correo, peso: peso, altura: altura, tipoSangre: tipoSangre })
+            body: JSON.stringify(payload)
         }).then(function(r){ return r.json(); })
     );
 

@@ -3,6 +3,7 @@ package service;
 import configuraciones.PeruTime;
 import dao.ConsultaDao;
 import dao.PacienteDao;
+import dao.UsuariosDao;
 import models.Paciente;
 
 import java.sql.SQLException;
@@ -25,19 +26,25 @@ public class PacienteService {
 
     private final PacienteDao pacienteDao;
     private final ConsultaDao consultaDao;
+    private final UsuariosDao usuariosDao;
     private final Clock clock;
 
     public PacienteService() {
-        this(new PacienteDao(), new ConsultaDao(), Clock.system(PeruTime.ZONE));
+        this(new PacienteDao(), new ConsultaDao(), new UsuariosDao(), Clock.system(PeruTime.ZONE));
     }
 
     public PacienteService(PacienteDao pacienteDao, ConsultaDao consultaDao) {
-        this(pacienteDao, consultaDao, Clock.system(PeruTime.ZONE));
+        this(pacienteDao, consultaDao, new UsuariosDao(), Clock.system(PeruTime.ZONE));
     }
 
     public PacienteService(PacienteDao pacienteDao, ConsultaDao consultaDao, Clock clock) {
+        this(pacienteDao, consultaDao, new UsuariosDao(), clock);
+    }
+
+    public PacienteService(PacienteDao pacienteDao, ConsultaDao consultaDao, UsuariosDao usuariosDao, Clock clock) {
         this.pacienteDao = pacienteDao;
         this.consultaDao = consultaDao;
+        this.usuariosDao = usuariosDao;
         this.clock = clock;
     }
 
@@ -63,12 +70,18 @@ public class PacienteService {
             throw new BusinessException(409,
                     "El DNI del familiar no puede ser el mismo que el del titular de la cuenta.");
         }
+        if (usuariosDao.existeDni(dni)) {
+            throw new BusinessException(409, "No se puede registrar un familiar con ese DNI.");
+        }
 
         Paciente existente = pacienteDao.buscarPorDni(dni);
         if (existente != null && existente.isActivo()) {
             throw new BusinessException(409, "Ya existe un paciente registrado con ese DNI.");
         }
         if (existente != null && !existente.isActivo()) {
+            if (existente.getUsuarioId() != paciente.getUsuarioId()) {
+                throw new BusinessException(409, "No se puede registrar un familiar con ese DNI.");
+            }
             if (esPacienteTitular(existente)) {
                 throw new BusinessException(409,
                         "No se puede reasignar el paciente titular de otra cuenta.");

@@ -19,7 +19,15 @@ import java.io.IOException;
 public class GestionUsuarioServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
 
-    private final UsuarioService usuarioService = new UsuarioService();
+    private final UsuarioService usuarioService;
+
+    public GestionUsuarioServlet() {
+        this(new UsuarioService());
+    }
+
+    GestionUsuarioServlet(UsuarioService usuarioService) {
+        this.usuarioService = usuarioService;
+    }
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -93,20 +101,26 @@ public class GestionUsuarioServlet extends HttpServlet {
 
         try {
             String correo = jsonObject.get("correo").getAsString();
-            String altura = jsonObject.has("altura") ? jsonObject.get("altura").getAsString() : "";
-            String peso = jsonObject.has("peso") ? jsonObject.get("peso").getAsString() : "";
-            String tipoSangre = jsonObject.has("tipoSangre") ? jsonObject.get("tipoSangre").getAsString() : "";
+            boolean pesoPresente = campoPresente(jsonObject, "peso");
+            boolean alturaPresente = campoPresente(jsonObject, "altura");
+            boolean sangrePresente = campoPresente(jsonObject, "tipoSangre");
+            String peso = pesoPresente ? valorCampo(jsonObject, "peso") : null;
+            String altura = alturaPresente ? valorCampo(jsonObject, "altura") : null;
+            String tipoSangre = sangrePresente ? valorCampo(jsonObject, "tipoSangre") : null;
 
-            usuarioService.actualizarDatos(usuario.getId(), correo, altura, peso, tipoSangre);
-
-            usuario.setCorreo(correo.trim());
-            usuario.setAltura(altura == null ? "" : altura.trim());
-            usuario.setPeso(peso == null ? "" : peso.trim());
-            usuario.setTipoDeSangre(tipoSangre == null ? "" : tipoSangre.trim());
-            session.setAttribute("usuarioLogeado", usuario);
+            Usuario fresco = usuarioService.actualizarPerfilParcial(
+                    usuario.getId(), correo,
+                    pesoPresente, peso,
+                    alturaPresente, altura,
+                    sangrePresente, tipoSangre);
+            copiarPerfilEnSesion(session, usuario, fresco);
 
             jsonResponse.addProperty("status", true);
             jsonResponse.addProperty("mensaje", "Datos actualizados, por favor inicie sesion nuevamente si cambio su correo.");
+            jsonResponse.addProperty("peso", nuloAVacio(fresco.getPeso()));
+            jsonResponse.addProperty("altura", nuloAVacio(fresco.getAltura()));
+            jsonResponse.addProperty("tipoDeSangre", nuloAVacio(fresco.getTipoDeSangre()));
+            jsonResponse.addProperty("correo", fresco.getCorreo() == null ? "" : fresco.getCorreo());
         } catch (BusinessException e) {
             jsonResponse.addProperty("status", false);
             jsonResponse.addProperty("mensaje", e.getMessage());
@@ -147,22 +161,18 @@ public class GestionUsuarioServlet extends HttpServlet {
             String peso = jsonObject.has("peso") ? jsonObject.get("peso").getAsString() : "";
             String altura = jsonObject.has("altura") ? jsonObject.get("altura").getAsString() : "";
             String tipoSangre = jsonObject.has("tipoSangre") ? jsonObject.get("tipoSangre").getAsString() : "";
-            if (peso == null || peso.isBlank()) {
-                peso = usuario.getPeso() == null ? "" : usuario.getPeso();
-            }
-            if (altura == null || altura.isBlank()) {
-                altura = usuario.getAltura() == null ? "" : usuario.getAltura();
-            }
-            if (tipoSangre == null || tipoSangre.isBlank()) {
-                tipoSangre = usuario.getTipoDeSangre() == null ? "" : usuario.getTipoDeSangre();
-            }
 
-            UsuarioService.DatosClinicos guardados = usuarioService.actualizarDatosClinicos(
+            UsuarioService.DatosClinicos guardados = usuarioService.actualizarDatosClinicosOpcionales(
                     usuario.getId(), peso, altura, tipoSangre);
-            usuario.setPeso(guardados.peso());
-            usuario.setAltura(guardados.altura());
-            usuario.setTipoDeSangre(guardados.tipoSangre());
-            session.setAttribute("usuarioLogeado", usuario);
+            Usuario fresco = usuarioService.obtenerPorId(usuario.getId());
+            if (fresco != null) {
+                copiarPerfilEnSesion(session, usuario, fresco);
+            } else {
+                usuario.setPeso(guardados.peso());
+                usuario.setAltura(guardados.altura());
+                usuario.setTipoDeSangre(guardados.tipoSangre());
+                session.setAttribute("usuarioLogeado", usuario);
+            }
 
             jsonResponse.addProperty("status", true);
             jsonResponse.addProperty("mensaje", "Datos clínicos actualizados.");
@@ -216,5 +226,26 @@ public class GestionUsuarioServlet extends HttpServlet {
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         }
         response.getWriter().write(jsonResponse.toString());
+    }
+
+    private static boolean campoPresente(JsonObject json, String key) {
+        return json.has(key) && !json.get(key).isJsonNull();
+    }
+
+    private static String valorCampo(JsonObject json, String key) {
+        String value = json.get(key).getAsString();
+        return value == null ? "" : value;
+    }
+
+    private static void copiarPerfilEnSesion(HttpSession session, Usuario sesion, Usuario fresco) {
+        sesion.setCorreo(fresco.getCorreo());
+        sesion.setPeso(fresco.getPeso());
+        sesion.setAltura(fresco.getAltura());
+        sesion.setTipoDeSangre(fresco.getTipoDeSangre());
+        session.setAttribute("usuarioLogeado", sesion);
+    }
+
+    private static String nuloAVacio(String value) {
+        return value == null ? "" : value;
     }
 }

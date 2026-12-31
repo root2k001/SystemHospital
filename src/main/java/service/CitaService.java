@@ -3,8 +3,10 @@ package service;
 import configuraciones.PeruTime;
 import dao.ConsultaDao;
 import dao.DoctorDao;
+import dao.PacienteDao;
 import models.Consulta;
 import models.Doctor;
+import models.Paciente;
 import models.Usuario;
 
 import java.math.BigDecimal;
@@ -32,17 +34,26 @@ public class CitaService {
     private static final char[] CODIGO_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray();
     private static final int MOTIVO_MAX = 250;
 
+    static final String DNI_OCUPADO_RESERVA =
+            "No se puede completar la reserva: el DNI de esta cuenta ya está asociado a otro registro de paciente. Contacta a la clínica.";
+
     private final ConsultaDao consultaDao;
     private final DoctorDao doctorDao;
+    private final PacienteDao pacienteDao;
     private final Clock clock;
 
     public CitaService() {
-        this(new ConsultaDao(), new DoctorDao(), Clock.system(PeruTime.ZONE));
+        this(new ConsultaDao(), new DoctorDao(), new PacienteDao(), Clock.system(PeruTime.ZONE));
     }
 
     public CitaService(ConsultaDao consultaDao, DoctorDao doctorDao, Clock clock) {
+        this(consultaDao, doctorDao, new PacienteDao(), clock);
+    }
+
+    public CitaService(ConsultaDao consultaDao, DoctorDao doctorDao, PacienteDao pacienteDao, Clock clock) {
         this.consultaDao = consultaDao;
         this.doctorDao = doctorDao;
+        this.pacienteDao = pacienteDao;
         this.clock = clock;
     }
 
@@ -172,7 +183,16 @@ public class CitaService {
     private int resolverPaciente(Usuario usuario, String tipoReserva, int pacienteId)
             throws SQLException, BusinessException {
         if ("titular".equals(tipoReserva)) {
-            int titularId = consultaDao.obtenerOCrearPacienteTitular(usuario);
+            rechazarSiDniOcupadoPorOtroRegistro(usuario);
+            int titularId;
+            try {
+                titularId = consultaDao.obtenerOCrearPacienteTitular(usuario);
+            } catch (SQLException e) {
+                if (esViolacionUnicidad(e)) {
+                    throw new BusinessException(409, DNI_OCUPADO_RESERVA);
+                }
+                throw e;
+            }
             if (titularId < 0) {
                 throw new BusinessException(500, "No se pudo identificar el paciente titular.");
             }
@@ -215,6 +235,17 @@ public class CitaService {
             }
         }
         throw lastUnique != null ? lastUnique : new SQLException("No se pudo generar un código de reserva único.");
+    }
+
+    private void rechazarSiDniOcupadoPorOtroRegistro(Usuario usuario) throws SQLException, BusinessException {
+        String dni = usuario.getDni() == null ? "" : usuario.getDni().trim();
+        if (dni.isEmpty()) {
+            return;
+        }
+        Paciente existente = pacienteDao.buscarPorDni(dni);
+        if (existente != null && existente.getUsuarioId() != usuario.getId()) {
+            throw new BusinessException(409, DNI_OCUPADO_RESERVA);
+        }
     }
 
     private boolean esViolacionUnicidad(SQLException e) {
